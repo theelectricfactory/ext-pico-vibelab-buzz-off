@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- The clap, and touching power-ups, need the user's hands; asked for at runtime by LaunchActivity. -->
+    <uses-permission android:name="com.picovr.permission.HAND_TRACKING" />
+    <!-- The room's mesh, for squashed insects to land on the furniture; asked for at runtime too. -->
+    <uses-permission android:name="com.picovr.permission.SPATIAL_DATA" />
+
+    <application
+        android:name=".platform.SpatialApplication"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_spatial_launcher"
+        android:label="@string/app_name"
+        android:localeConfig="@xml/locales_config"
+        android:roundIcon="@mipmap/ic_spatial_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.SpatialApp"
+        tools:targetApi="31">
+
+        <activity
+            android:name=".platform.LaunchActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SpatialApp">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Default Stage Configuration
+                 The default spatial container is a Stage, so the app opens straight into full space:
+                 it owns the room and other apps' windows go to the background. Declared in Kotlin
+                 with DefaultStage { } in Main.kt. -->
+
+            <!-- The unique name/id of the Stage -->
+            <meta-data
+                android:name="pico.spatial.stage.id"
+                android:value="BuzzOffStage" />
+
+            <!-- Style of the Stage
+                "0": StageStyle.Automatic, determined by the system
+                "1": StageStyle.Mixed, virtual content over the room's video see-through; lighting comes from the real room
+                "2": StageStyle.Progressive, the user blends the room and the virtual scene with an immersion level
+                "3": StageStyle.Full, virtual scene only; needs a skybox and image-based lighting authored in the scene, or the room renders black
+             -->
+            <meta-data
+                android:name="pico.spatial.stage.style"
+                android:value="1" />
+
+        </activity>
+    </application>
+
+</manifest>

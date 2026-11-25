@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: an eight-tooth gear around a hole, drawn to match ic_replay's stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path
+        android:pathData="M33.61 17.09 L38.63 18.46 L38.63 25.54 L33.61 26.91 L33.68 26.74 L36.26 31.25 L31.25 36.26 L26.74 33.68 L26.91 33.61 L25.54 38.63 L18.46 38.63 L17.09 33.61 L17.26 33.68 L12.75 36.26 L7.74 31.25 L10.32 26.74 L10.39 26.91 L5.37 25.54 L5.37 18.46 L10.39 17.09 L10.32 17.26 L7.74 12.75 L12.75 7.74 L17.26 10.32 L17.09 10.39 L18.46 5.37 L25.54 5.37 L26.91 10.39 L26.74 10.32 L31.25 7.74 L36.26 12.75 L33.68 17.26Z"
+        android:strokeColor="#3A1A00"
+        android:strokeWidth="3.6"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M22 16.5A5.5 5.5 0 1 1 22 27.5A5.5 5.5 0 1 1 22 16.5Z"
+        android:strokeColor="#3A1A00"
+        android:strokeWidth="3.6" />
+</vector>

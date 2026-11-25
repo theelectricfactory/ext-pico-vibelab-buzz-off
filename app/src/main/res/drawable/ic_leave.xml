@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leave: an open door frame with an arrow heading out, drawn to match ic_replay's stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="44dp"
+    android:height="44dp"
+    android:viewportWidth="44"
+    android:viewportHeight="44">
+    <path
+        android:pathData="M18 7.5H11C9.0670 7.5 7.5 9.067 7.5 11V33C7.5 34.933 9.067 36.5 11 36.5H18"
+        android:strokeColor="#3A1A00"
+        android:strokeWidth="4.8125"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M19.5 22H35.5"
+        android:strokeColor="#3A1A00"
+        android:strokeWidth="4.8125"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M29.5 15.5L36 22L29.5 28.5"
+        android:strokeColor="#3A1A00"
+        android:strokeWidth="4.8125"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

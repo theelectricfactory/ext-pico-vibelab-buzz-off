@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splat particle: a four-point cyan sparkle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M32 3C34 22 42 30 61 32C42 34 34 42 32 61C30 42 22 34 3 32C22 30 30 22 32 3Z"
+        android:fillColor="#9BF8F0"
+        android:strokeColor="#2A1580"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+</vector>

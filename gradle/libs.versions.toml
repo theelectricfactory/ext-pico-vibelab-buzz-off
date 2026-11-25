@@ -1,0 +1,19 @@
+[versions]
+agp = "8.11.2"
+kotlin = "2.0.0"
+bom = "6.2.8"
+
+[libraries]
+# The Spatial SDK BOM pins the versions of the artifacts below, so they stay version-less.
+bom = { group = "com.pico.spatial", name = "bom", version.ref = "bom" }
+core = { group = "com.pico.spatial.core", name = "core" }
+platform = { group = "com.pico.spatial.ui", name = "platform" }
+foundation = { group = "com.pico.spatial.ui", name = "foundation" }
+design = { group = "com.pico.spatial.ui", name = "design" }
+tracking = { group = "com.pico.spatial.tracking", name = "tracking" }
+sense = { group = "com.pico.spatial.sense", name = "sense" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }

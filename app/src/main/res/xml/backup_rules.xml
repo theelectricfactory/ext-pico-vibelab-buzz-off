@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Auto Backup rules for devices running Android 11 and lower.
+   See https://developer.android.com/guide/topics/data/autobackup
+-->
+<full-backup-content />

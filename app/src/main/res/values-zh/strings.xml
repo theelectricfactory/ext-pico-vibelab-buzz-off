@@ -1,0 +1,58 @@
+<resources>
+    <!--
+    Simplified Chinese. The Chinese fonts carry only the characters used here: after changing a
+    string, subset them again, or the new characters fall back to the system font.
+    -->
+
+    <!-- Intro bubble -->
+    <string name="intro_title">拍死它！</string>
+    <string name="intro_hint">双手一拍，抓住苍蝇</string>
+
+    <!-- Power-up bubble -->
+    <string name="power_up_title">强化道具！</string>
+    <string name="power_up_hint">触碰它即可激活！</string>
+
+    <!-- HUD -->
+    <string name="hud_score">得分</string>
+    <string name="hud_settings">设置</string>
+    <string name="hud_restart">重新开始</string>
+    <string name="hud_leave">退出游戏</string>
+
+    <!-- Game over -->
+    <string name="over_record_badge">新纪录！</string>
+    <string name="over_record_title">灭虫大师！</string>
+    <string name="over_record_subtitle">你刷新了最高分。</string>
+    <string name="over_title">游戏结束</string>
+    <string name="over_subtitle">这次虫子赢了。</string>
+    <string name="stat_time">时间</string>
+    <string name="stat_score">得分</string>
+    <string name="stat_best">最高分</string>
+    <string name="button_leave_game">退出游戏</string>
+    <string name="button_play_again">再玩一次</string>
+
+    <!-- Confirm -->
+    <string name="confirm_leave_title">退出游戏？</string>
+    <string name="confirm_leave_subtitle">本局得分不会被保存。</string>
+    <string name="confirm_restart_title">重新开始？</string>
+    <string name="confirm_restart_subtitle">得分和时间将会清零。</string>
+    <string name="button_keep_playing">继续游戏</string>
+    <string name="button_leave">退出</string>
+    <string name="button_restart">重新开始</string>
+
+    <!-- Settings -->
+    <string name="settings_title">设置</string>
+    <string name="settings_paused">游戏已暂停。</string>
+    <string name="settings_language">语言</string>
+    <string name="settings_music">音乐</string>
+    <string name="settings_sounds">音效</string>
+    <string name="settings_done">完成</string>
+
+    <!-- Word callouts -->
+    <string name="callout_nice">漂亮！</string>
+    <string name="callout_pow">砰！</string>
+    <string name="callout_smack">啪！</string>
+    <string name="callout_splat">啪叽！</string>
+    <string name="callout_ouch">哎哟！</string>
+    <string name="callout_itchy">好痒！</string>
+    <string name="callout_bzzt">嗞嗞！</string>
+</resources>

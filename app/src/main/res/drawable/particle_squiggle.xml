@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ouch particle: a red squiggle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M6 40C10 28 14.3333 28 19 40C23.6667 52 28 52 32 40C36 28 40.3333 28 45 40C49.6667 52 54 52 58 40"
+        android:strokeColor="#5A0014"
+        android:strokeWidth="12"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M6 40C10 28 14.3333 28 19 40C23.6667 52 28 52 32 40C36 28 40.3333 28 45 40C49.6667 52 54 52 58 40"
+        android:strokeColor="#FF5A68"
+        android:strokeWidth="6"
+        android:strokeLineCap="round" />
+</vector>

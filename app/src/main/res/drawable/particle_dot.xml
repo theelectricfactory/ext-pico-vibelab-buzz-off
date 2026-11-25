@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Splat particle: a glossy pink dot. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M32 54C44.1503 54 54 44.1503 54 32C54 19.8497 44.1503 10 32 10C19.8497 10 10 19.8497 10 32C10 44.1503 19.8497 54 32 54Z"
+        android:fillColor="#FF7FBF"
+        android:strokeColor="#2A1580"
+        android:strokeWidth="4" />
+    <path
+        android:pathData="M25 30C28.3137 30 31 27.3137 31 24C31 20.6863 28.3137 18 25 18C21.6863 18 19 20.6863 19 24C19 27.3137 21.6863 30 25 30Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.7" />
+</vector>

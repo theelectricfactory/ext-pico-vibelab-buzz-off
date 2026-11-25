@@ -1,0 +1,23 @@
+// Groovy DSL on purpose — the version catalog's plugin alias does not compose with the
+// `id '…' version '…'` form the Spatial tools plugin needs.
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+    id 'com.pico.spatial.tools' version '6.2.2'
+}
+android {
+    namespace 'com.pico.theelectricfactory.vibelab.editorAsset'
+    compileSdk 35
+
+    defaultConfig {
+        minSdkVersion 35
+        targetSdkVersion 35
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+    }
+}
+spatial {
+    name = "editor-asset"       // → editor-asset.bundle, must match the asset:// URL in app code
+    spatialToolsVersion = 6.2   // tracks the com.pico.spatial.tools plugin version above
+}

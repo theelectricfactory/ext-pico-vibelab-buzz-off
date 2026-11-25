@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ouch particle: a red bolt. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:pathData="M38 3L12 37H30L25 61L53 25H34L38 3Z"
+        android:fillColor="#FF5A68"
+        android:strokeColor="#5A0014"
+        android:strokeWidth="4"
+        android:strokeLineJoin="round" />
+</vector>
