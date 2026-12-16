@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="130dp"
+    android:height="130dp"
+    android:viewportWidth="130"
+    android:viewportHeight="130">
+    <path
+        android:pathData="M7.00 67.00A58 58 0 1 1 123.00 67.00A58 58 0 1 1 7.00 67.00Z"
+        android:fillColor="#7A1220" />
+    <path
+        android:pathData="M7.00 64.00A58 58 0 1 1 123.00 64.00A58 58 0 1 1 7.00 64.00Z"
+        android:fillColor="#FFFFFF"
+        android:strokeColor="#7A1220"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M45 47.6C45 30.4 53.0 23 65.0 23C77.0 23 85 30.4 85 47.6Z"
+        android:fillColor="#8EDB2B"
+        android:strokeColor="#3F7A12"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M45 47.6H85V101Q85 105 81 105H49Q45 105 45 101Z"
+        android:strokeColor="#A86400"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="47.599999999999994" android:endX="0" android:endY="105" android:startColor="#FFE94A" android:endColor="#FFC21A" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M55 32H69Q72 32 72 35V45H52V35Q52 32 55 32Z"
+        android:fillColor="#3F7A12" />
+    <path
+        android:pathData="M54 35H64V45H54Z"
+        android:fillColor="#FFFFFF" />
+    <path
+        android:pathData="M14.00 64.00A51 51 0 1 1 116.00 64.00A51 51 0 1 1 14.00 64.00Z"
+        android:strokeColor="#EE2B2B"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M29 28L101 100"
+        android:strokeColor="#EE2B2B"
+        android:strokeWidth="12"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

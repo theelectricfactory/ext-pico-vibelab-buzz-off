@@ -1,5 +1,6 @@
 package com.pico.theelectricfactory.vibelab.content
 
+import android.os.SystemClock
 import android.util.Log
 import com.pico.spatial.core.ecs.CollisionComponent
 import com.pico.spatial.core.ecs.Component
@@ -21,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -37,12 +39,23 @@ private const val TAG = "RoomMesh"
  * destroys it, and a newer event for an anchor cancels a load still under way for it. Anchors arrive
  * in Stage coordinates and are converted into [parent]'s, like the head pose.
  *
+ * The headset refines its mesh all the time and re-sends every anchor every few seconds: rebuilding
+ * on each update would mean many collider rebuilds a second, each one cooking a
+ * physics mesh on the main thread and nudging whatever lay on the old one. So a piece is rebuilt at
+ * most once every [REBUILD_INTERVAL_MS]; updates arriving sooner are folded into one rebuild at the
+ * end of that wait, from the anchor's latest mesh.
+ *
  * Built on the main thread when the Stage opens; call [release] when it goes away.
  */
 internal class RoomMesh(private val parent: Entity) {
     private val scope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private val pieces = mutableMapOf<UUID, Piece>()
     private val loads = mutableMapOf<UUID, Job>()
+    /** When each anchor's piece was last built, in [SystemClock.elapsedRealtime] milliseconds. */
+    private val builtAt = mutableMapOf<UUID, Long>()
+    /** One physics material for every piece, kept here and released in [release]. */
+    private val material =
+        PhysicsMaterialResource(staticFriction = 0.8f, dynamicFriction = 0.8f).apply { toGlobal() }
     private val subscription: Cancellable?
 
     /** A mesh anchor's collider, and the mesh and shape it is made of, which are released with it. */
@@ -65,8 +78,19 @@ internal class RoomMesh(private val parent: Entity) {
         when (update.event) {
             AnchorUpdate.Event.ADDED,
             AnchorUpdate.Event.LOADED,
-            AnchorUpdate.Event.UPDATED -> loads[id] = scope.launch { load(anchor) }
-            AnchorUpdate.Event.REMOVED -> pieces.remove(id)?.let(::destroy)
+            AnchorUpdate.Event.UPDATED -> {
+                // A piece already built recently waits out the rest of the interval; the load at the
+                // end of it reads the anchor's mesh as it is by then, so no update is lost.
+                val wait = builtAt[id]?.let { REBUILD_INTERVAL_MS - (SystemClock.elapsedRealtime() - it) } ?: 0L
+                loads[id] = scope.launch {
+                    if (wait > 0L) delay(wait)
+                    load(anchor)
+                }
+            }
+            AnchorUpdate.Event.REMOVED -> {
+                builtAt.remove(id)
+                pieces.remove(id)?.let(::destroy)
+            }
             AnchorUpdate.Event.UNKNOWN -> Unit
         }
     }
@@ -82,12 +106,7 @@ internal class RoomMesh(private val parent: Entity) {
         mesh.toGlobal()
         val shape = ShapeResource.createStaticMesh(mesh).apply { toGlobal() }
         val entity = Entity()
-        entity.components.set(
-            CollisionComponent(
-                collisionShape = listOf(shape),
-                physicsMaterial = PhysicsMaterialResource(staticFriction = 0.8f, dynamicFriction = 0.8f),
-            )
-        )
+        entity.components.set(CollisionComponent(collisionShape = listOf(shape), physicsMaterial = material))
         entity.components[TransformComponent::class.java]?.apply {
             position = parent.convertPositionFrom(anchor.transform.position, null)
             quaternion = parent.convertRotationFrom(anchor.transform.rotation.toQuat(), null)
@@ -96,6 +115,7 @@ internal class RoomMesh(private val parent: Entity) {
         entity.components[RoomSurfaceComponent::class.java] = RoomSurfaceComponent()
         parent.addChild(entity)
         pieces.put(id, Piece(entity, mesh, shape))?.let(::destroy)
+        builtAt[id] = SystemClock.elapsedRealtime()
         loads.remove(id)
     }
 
@@ -121,6 +141,8 @@ internal class RoomMesh(private val parent: Entity) {
         loads.clear()
         pieces.values.forEach(::destroy)
         pieces.clear()
+        builtAt.clear()
+        material.close()
     }
 }
 
@@ -187,6 +209,9 @@ internal object Room {
         return reach(space, from ?: head, last)
     }
 }
+
+/** The soonest, in milliseconds, a piece of the room's mesh is rebuilt after its last build. */
+private const val REBUILD_INTERVAL_MS = 10_000L
 
 /** How far short of a wall an insect stops, in meters, and how many points are tried for a clear one. */
 private const val WALL_MARGIN = 0.15f

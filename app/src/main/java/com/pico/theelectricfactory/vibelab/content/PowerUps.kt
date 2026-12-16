@@ -129,6 +129,9 @@ internal class Lure(val center: Vector3, val radius: Float) {
     }
 
     fun holds(point: Vector3): Boolean = Vector3.distance(point, center) <= radius + LURE_SLACK
+
+    /** Whether an insect at [point] has got there, rather than being still on its way. */
+    fun near(point: Vector3): Boolean = Vector3.distance(point, center) <= radius * LURE_NEAR
 }
 
 /**
@@ -141,6 +144,9 @@ internal object PowerUpEffects {
         private set
 
     private var slowLeft = 0f
+    /** Whether the citronella is slowing the insects. */
+    val slowed: Boolean
+        get() = slowLeft > 0f
     /** Seconds of bug spray left. */
     var shieldLeft = 0f
         private set
@@ -194,18 +200,22 @@ internal object PowerUpEffects {
 
 /**
  * Brings out a power-up every [POWER_UP_INTERVAL_MS] while a round is in play, never the same kind
- * twice running. Like [runInsectSpawner], it runs until the calling coroutine is cancelled — when the
+ * twice running. At random, except for one a mission cannot be done without ([Progress.powerUpsNeeded]): if
+ * none of the last [POWER_UPS_WITHOUT_NEEDED] was it, the next is — about once a minute. Like [runInsectSpawner], it runs until the calling coroutine is cancelled — when the
  * round ends — so the first of each round comes [POWER_UP_INTERVAL_MS] into it.
  */
 internal suspend fun runPowerUpSpawner(parent: Entity) {
     // The tutorial brings its own candle; the first power-up comes POWER_UP_INTERVAL_MS after it.
     Tutorial.awaitDone()
-    var last: PowerUpType? = null
+    val recent = ArrayDeque<PowerUpType>()
     while (true) {
         gameDelay(POWER_UP_INTERVAL_MS)
         if (Game.phase != GamePhase.PLAYING) continue
-        val type = POWER_UP_ONLY ?: PowerUpType.entries.filter { it != last }.random()
-        last = type
+        val overdue =
+            if (recent.size < POWER_UPS_WITHOUT_NEEDED) null else Progress.powerUpsNeeded.firstOrNull { it !in recent }
+        val type = POWER_UP_ONLY ?: overdue ?: PowerUpType.entries.filter { it != recent.lastOrNull() }.random()
+        recent += type
+        if (recent.size > POWER_UPS_WITHOUT_NEEDED) recent.removeFirst()
         // Anywhere around the user the insects may spawn, in every direction, but just below eye level —
         // and in the user's room, where they can see and reach it.
         val head = userHeadPosition()
@@ -220,14 +230,14 @@ internal suspend fun runPowerUpSpawner(parent: Entity) {
 /**
  * Loads a power-up of [type] under [parent] at [position], its front turned to the user and almost
  * invisible, with the arrival sound from there; [PowerUpSystem] scales it in, floats it and watches
- * for a touch, for [lifetime] seconds. Over the first [POWER_UP_PROMPT_COUNT] of a session, the
- * "Power Up!" bubble pops in too.
+ * for a touch, for [POWER_UP_LIFETIME] seconds. Over the first [POWER_UP_PROMPT_COUNT] of a session, the
+ * "Power Up!" bubble pops in too. The tutorial's [holds] the round instead, until it is touched.
  */
 internal suspend fun spawnPowerUp(
     parent: Entity,
     type: PowerUpType,
     position: Vector3,
-    lifetime: Float = POWER_UP_LIFETIME,
+    holds: Boolean = false,
 ) {
     val entity = Entity.loadSuspend(type.model)
     // The round can end while the model loads.
@@ -245,9 +255,12 @@ internal suspend fun spawnPowerUp(
     parent.addChild(entity)
     // Its model's own box, for [PowerUpSystem] to tell when a hand reaches into it.
     val bounds = entity.getVisualBounds(relativeTo = entity, recursive = true)
-    entity.components[PowerUpComponent::class.java] = PowerUpComponent(type, position, yaw, bounds, lifetime)
+    entity.components[PowerUpComponent::class.java] = PowerUpComponent(type, position, yaw, bounds)
     GameAudio.powerUpAppeared(position)
     PowerUpPrompt.offer(entity, position)
+    // Not if the tutorial was skipped while the model loaded.
+    val held = holds && Tutorial.running
+    if (held) Game.holdFor(entity)
 }
 
 /** Every power-up goes at once, touched or not, and the bubble with them: the round is over. */
@@ -271,15 +284,13 @@ internal enum class PowerUpStage {
 
 /**
  * Marks a power-up and holds its state. [home] is where it floats about, [yaw] the heading it
- * appeared with, facing the user, that it sways about, [bounds] its model's box in its own space, and
- * [lifetime] the seconds it waits to be touched.
+ * appeared with, facing the user, that it sways about, and [bounds] its model's box in its own space.
  */
 internal class PowerUpComponent(
     val type: PowerUpType,
     val home: Vector3,
     val yaw: Float,
     val bounds: BoundingBox,
-    val lifetime: Float,
 ) : Component() {
     var stage = PowerUpStage.ARRIVING
     /** Seconds since it appeared, for the float; and since the current stage began. */
@@ -308,8 +319,9 @@ internal class PowerUpSystem : System() {
     override fun update(context: SceneUpdateContext) {
         // Its sounds go quiet while paused, or with sounds turned off; set before the pause returns.
         PowerUpInput.sounds?.applyGain()
-        // Frozen while the settings or the confirm panel is up over a round: see Game.paused.
-        if (Game.paused) return
+        // Frozen while the settings or the confirm panel is up over a round: see Game.paused. Not while
+        // it is frozen for one of these, which has to be seen and touched.
+        if (Game.paused && Game.inputBlocked) return
         val dt = context.deltaTime
         PowerUpEffects.update(dt)
         PowerUpInput.sounds?.let { sounds ->
@@ -336,7 +348,7 @@ internal class PowerUpSystem : System() {
                         leave(entity, power)
                     } else if (touched(entity, power, transform, hands)) {
                         activate(context, entity, power)
-                    } else if (power.elapsed >= power.lifetime) {
+                    } else if (power.elapsed >= POWER_UP_LIFETIME && !Game.holdsFor(entity)) {
                         leave(entity, power)
                     } else if (power.stage == PowerUpStage.ARRIVING && power.stageTime >= POWER_UP_GROW_TIME) {
                         power.enter(PowerUpStage.WAITING)
@@ -409,11 +421,14 @@ internal class PowerUpSystem : System() {
     /** Touched: the sound, the ring, and the effect, all from where it floats. */
     private fun activate(context: SceneUpdateContext, entity: Entity, power: PowerUpComponent) {
         val type = power.type
+        // First of all: what follows sounds and counts only in a round that is going.
+        if (Game.holdsFor(entity)) Game.letGo()
         power.enter(PowerUpStage.ACTIVE)
         // The first rings go now, below; any repeat follows from here.
         power.nextWaves = type.wave.repeatEvery ?: 0f
         PowerUpPrompt.withdraw(from = entity)
         GameAudio.powerUpActivated()
+        Progress.powerUpUsed(type)
         PowerUpInput.waves?.spread(power.home, type.wave)
         // Its sound for as long as it works: from the object, or — the spray — from the user.
         if (type == PowerUpType.SPRAY) {
@@ -680,6 +695,8 @@ private val POWER_UP_ONLY: PowerUpType? = null
 
 /** Seconds between power-ups, and how long one waits to be touched. */
 private const val POWER_UP_INTERVAL_MS = 15_000L
+/** How many can come in a row without the one a mission needs. */
+private const val POWER_UPS_WITHOUT_NEEDED = 3
 private const val POWER_UP_LIFETIME = 5f
 /**
  * How far below the user's eyes a power-up turns up, in meters: just under the line of sight, where it
@@ -705,6 +722,8 @@ private const val FLOWERS_HEIGHT = 0.7f
 /** The innermost a lured insect aims, as a fraction of the radius, and how far past it a waypoint still counts. */
 private const val LURE_INNER = 0.55f
 private const val LURE_SLACK = 0.05f
+/** Within this many times the lure's radius an insect counts as there. */
+private const val LURE_NEAR = 1.5f
 
 /** The hand joints that set a power-up off when they reach it: the palm and every fingertip. */
 private val TOUCH_JOINTS =

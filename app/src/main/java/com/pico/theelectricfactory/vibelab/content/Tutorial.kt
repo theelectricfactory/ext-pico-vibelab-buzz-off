@@ -8,20 +8,26 @@ import com.pico.spatial.core.ecs.System
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.Vector3
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 /*
- * The tutorial: the opening of the round the intro leads into, a script played once per session.
+ * The tutorial: the opening of the first round ever, a script played once — or skipped, by starting the
+ * round over — and kept as seen on the device ([Progress.tutorialSeen]).
  * One at a time a fly, a mosquito, a wasp and a ladybug fly in from one side and hover in front of
- * the user, each until it is squashed — the ladybug to show that good bugs cost points. Then three or
- * four bugs come in together, with a citronella candle within reach to slow them down; and last a
- * mosquito attacks for real, dodging the user's hands as at the game's hardest. Only the first three buzz. An insect left unsquashed for [TUTORIAL_WAIT]
- * seconds flies off out of view, silent, and stays on as one of the game's; the script goes on
- * regardless.
+ * the user, each until it is squashed — the ladybug to show that good bugs cost points. The first one
+ * squashed wins the first badge, shown there and then. After the ladybug three or four bugs come in
+ * together, and with them in front of the user, a citronella candle within reach to slow them down: the
+ * game freezes until it is touched ([Game.holdFor]), and once its rings have spread, a card tells that the
+ * bugs are slow for a few seconds ([Tip.SLOWING]). Once they are gone, a bubble tells that the rank on
+ * the HUD can be tapped ([RankHint]), and the missions come in and are read. Last, a card tells which bugs
+ * sting and what to do about it ([Tip.ATTACKS]), and a mosquito attacks for real, dodging the user's hands as at the game's hardest. Only the first three buzz. An insect left
+ * unsquashed for [TUTORIAL_WAIT] seconds flies off out of view, silent, and stays on as one of the game's;
+ * the script goes on regardless.
  *
  * The round is on throughout — the clock runs and squashes score — but the power-ups and the attacks
  * hold off until it is over, and the difficulty and the attack timing count from then
- * ([Tutorial.progressSeconds]). The spawner holds off only until the swarm comes in, so the room is
- * already filling up by the time the tutorial's attack is over.
+ * ([Tutorial.progressSeconds]). The spawner holds off only until the attack, so the room is already
+ * filling up by the time it is over.
  */
 
 /** How a tutorial insect is moving: flying in, hovering in its box, or flying off unsquashed. */
@@ -42,7 +48,7 @@ internal class TutorialComponent(val zone: BoxZone, val buzzes: Boolean) : Compo
 internal fun TutorialComponent.goal(): Vector3 = exit ?: zone.center
 
 internal object Tutorial {
-    /** Whether the round about to start opens with the tutorial: only the one the intro leads into. */
+    /** Whether the round about to start opens with the tutorial: only the first one ever. */
     @Volatile var pending = false
         private set
 
@@ -54,10 +60,13 @@ internal object Tutorial {
     val holding: Boolean
         get() = pending || running
 
-    /** Whether the swarm has come in, from when the spawner may fill the room. */
+    /** Whether it has got to the attack, from when the spawner may fill the room. */
     @Volatile private var crowding = false
 
-    /** Whether the spawner holds off: the tutorial is about to start, or on and short of the swarm. */
+    /** Whether it has got to the missions, which wait for it. */
+    @Volatile private var missionsDue = false
+
+    /** Whether the spawner holds off: the tutorial is about to start, or on and short of the attack. */
     private val spawnerHolding: Boolean
         get() = pending || (running && !crowding)
 
@@ -70,6 +79,7 @@ internal object Tutorial {
 
     /** The round about to start opens with the tutorial; see [run]. */
     fun queue() {
+        missionsDue = false
         pending = true
     }
 
@@ -95,7 +105,12 @@ internal object Tutorial {
         while (holding) gameDelay(TUTORIAL_POLL_MS)
     }
 
-    /** Waits for the spawner's turn: no tutorial, or the tutorial's swarm has come in. */
+    /** Waits for the missions' turn: no tutorial, or it has got to them. */
+    suspend fun awaitMissions() {
+        while (holding && !missionsDue) gameDelay(TUTORIAL_POLL_MS)
+    }
+
+    /** Waits for the spawner's turn: no tutorial, or it has got to the attack. */
     suspend fun awaitCrowd() {
         while (spawnerHolding) gameDelay(TUTORIAL_POLL_MS)
     }
@@ -112,7 +127,9 @@ internal object Tutorial {
         val mine = ++session
         try {
             script(parent, mine)
+            if (session == mine) Progress.sawTutorial()
         } finally {
+            RankHint.hide()
             if (session == mine) {
                 running = false
                 endedRound = PlayClock.startedAt
@@ -130,9 +147,8 @@ internal object Tutorial {
             if (!pause(mine)) return
         }
 
-        // A handful at once, and a citronella candle within reach to slow them down. From here the
-        // spawner fills the room as well.
-        crowding = true
+        // A handful at once, and once they are there, a citronella candle within reach to slow them down:
+        // everything waits for it to be touched.
         val zone = frontZone(SWARM_HALF_SIZE)
         val swarm = mutableListOf<Entity>()
         repeat(Random.nextInt(SWARM_MIN, SWARM_MAX + 1)) {
@@ -140,11 +156,21 @@ internal object Tutorial {
             swarm += flyIn(parent, SWARM_TYPES.random(), null, zone, buzzes = false, mine) ?: return
             gameDelay(SWARM_STAGGER_MS)
         }
-        spawnPowerUp(parent, PowerUpType.CITRONELLA, candleSpot(), lifetime = CANDLE_LIFETIME)
+        if (!awaitHovering(swarm, mine)) return
+        spawnPowerUp(parent, PowerUpType.CITRONELLA, candleSpot(parent), holds = true)
+        // Once its first rings have spread; game time stands still until it is touched.
+        gameDelay(TIP_AFTER_MS)
+        if (!explain(Tip.SLOWING, mine)) return
         if (!awaitSquashed(swarm, SWARM_WAIT, mine)) return
         if (!pause(mine)) return
 
-        // A real attack.
+        // What all this is for.
+        if (!introduceRank(mine)) return
+        if (!introduceMissions(mine)) return
+
+        // A real attack, told first; and from here the spawner fills the room as well.
+        if (!explain(Tip.ATTACKS, mine)) return
+        crowding = true
         attack(parent, mine)
     }
 
@@ -175,6 +201,24 @@ internal object Tutorial {
     }
 
     /**
+     * Waits until every one of [insects] still flying is in front of the user, up to [SWARM_ARRIVES]
+     * seconds. False if the tutorial was stopped meanwhile.
+     */
+    private suspend fun awaitHovering(insects: List<Entity>, mine: Int): Boolean {
+        var waited = 0f
+        while (waited < SWARM_ARRIVES && insects.any { it.flying && it.components[TutorialComponent::class.java]?.move == TutorialMove.ARRIVING }) {
+            gameDelay(TUTORIAL_POLL_MS)
+            if (session != mine) return false
+            waited += TUTORIAL_POLL_MS / 1000f
+        }
+        return session == mine
+    }
+
+    /** Neither squashed nor gone since: the squashed ones are destroyed later, even while the game is paused. */
+    private val Entity.flying: Boolean
+        get() = runCatching { scene != null && components.has(FlightComponent::class.java) }.getOrDefault(false)
+
+    /**
      * Waits until every one of [insects] is squashed, or — counting from when the first is hovering in
      * front of the user — [wait] seconds have gone by, and sends off those still flying. False if the
      * tutorial was stopped meanwhile. A squashed one is never looked at again: it is destroyed later.
@@ -185,7 +229,7 @@ internal object Tutorial {
         while (true) {
             gameDelay(TUTORIAL_POLL_MS)
             if (session != mine) return false
-            flying.removeAll { !it.components.has(FlightComponent::class.java) }
+            flying.removeAll { !it.flying }
             if (flying.isEmpty()) return true
             if (flying.any { it.components[TutorialComponent::class.java]?.move == TutorialMove.HOVERING }) {
                 waited += TUTORIAL_POLL_MS / 1000f
@@ -216,10 +260,68 @@ internal object Tutorial {
         tutorial.move = TutorialMove.LEAVING
     }
 
-    /** A breath between steps; false if the tutorial was stopped meanwhile. */
+    /**
+     * A breath between steps — and the moment for a badge just won, which holds the game until it is
+     * tapped. False if the tutorial was stopped meanwhile.
+     */
     private suspend fun pause(mine: Int): Boolean {
         gameDelay(STEP_PAUSE_MS)
+        if (session == mine && Progress.hasBadgeToShow) {
+            // The points and the word of the squash first.
+            gameDelay(BADGE_AFTER_MS)
+            if (session != mine) return false
+            Game.showBadge()
+            gameDelay(STEP_PAUSE_MS)
+        }
         return session == mine
+    }
+
+    /**
+     * Tells [tip] on a card over the paused game, until a clap or a tap puts it away, or for as long as it
+     * stays. False if the tutorial was stopped meanwhile.
+     */
+    private suspend fun explain(tip: Tip, mine: Int): Boolean {
+        // Under the settings it waits its turn.
+        while (Game.paused) delay(TUTORIAL_POLL_MS)
+        if (session != mine) return false
+        Game.showTip(tip)
+        // Real time: the game's is stopped under it.
+        var waited = 0f
+        while (Game.tipOpen && waited < tip.seconds) {
+            delay(TUTORIAL_POLL_MS)
+            if (session != mine) return false
+            waited += TUTORIAL_POLL_MS / 1000f
+        }
+        Game.closeTip()
+        return session == mine
+    }
+
+    /**
+     * The bubble pointing at the player's rank, for [HINT_SECONDS] or until the rank is tapped; the card
+     * that opens holds the game, and so this. False if the tutorial was stopped meanwhile.
+     */
+    private suspend fun introduceRank(mine: Int): Boolean {
+        RankHint.show()
+        var waited = 0f
+        while (RankHint.showing && waited < HINT_SECONDS) {
+            gameDelay(TUTORIAL_POLL_MS)
+            if (session != mine) return false
+            waited += TUTORIAL_POLL_MS / 1000f
+        }
+        RankHint.hide()
+        return pause(mine)
+    }
+
+    /** The missions' turn: lets them in, and waits until they have been read. False if the tutorial was stopped meanwhile. */
+    private suspend fun introduceMissions(mine: Int): Boolean {
+        missionsDue = true
+        var waited = 0f
+        while (MissionBoard.view != MissionView.CHIPS && waited < MISSIONS_MAX) {
+            gameDelay(TUTORIAL_POLL_MS)
+            if (session != mine) return false
+            waited += TUTORIAL_POLL_MS / 1000f
+        }
+        return pause(mine)
     }
 
     /**
@@ -259,12 +361,20 @@ internal object Tutorial {
         return BoxZone(center - half, center + half)
     }
 
-    /** Where the candle turns up: ahead of the user and off to one side, at random, below eye level, within reach. */
-    private fun candleSpot(): Vector3 {
+    /**
+     * Where the candle turns up: ahead of the user and off to one side, at random, below eye level, within
+     * reach. It has to be touched for the game to go on, so never behind a wall or a piece of furniture:
+     * with something in the way on both sides, straight ahead and nearer.
+     */
+    private fun candleSpot(parent: Entity): Vector3 {
+        val head = userHeadPosition()
         val forward = userHeadForward()
         val right = Vector3(-forward.z, 0f, forward.x)
-        val side = if (Random.nextBoolean()) 1f else -1f
-        return userHeadPosition() + forward * CANDLE_AHEAD + right * (side * CANDLE_SIDE) + Vector3(0f, CANDLE_DROP, 0f)
+        return listOf(-1f, 1f)
+            .shuffled()
+            .map { side -> head + forward * CANDLE_AHEAD + right * (side * CANDLE_SIDE) + Vector3(0f, CANDLE_DROP, 0f) }
+            .firstOrNull { Room.clear(parent, head, it) }
+            ?: (head + forward * CANDLE_NEAR + Vector3(0f, CANDLE_NEAR_DROP, 0f))
     }
 }
 
@@ -331,9 +441,8 @@ private const val SWARM_MAX = 4
 private val SWARM_TYPES = listOf(InsectType.FLY, InsectType.MOSQUITO, InsectType.WASP)
 private const val SWARM_STAGGER_MS = 250L
 private const val SWARM_WAIT = 12f
-
-/** Seconds the candle waits to be touched: longer than in the game, as the user is learning. */
-private const val CANDLE_LIFETIME = 10f
+/** The longest, in seconds, the candle waits for them all to be in front of the user. */
+private const val SWARM_ARRIVES = 4f
 
 /**
  * The box a tutorial insect hovers in, in meters: ahead of the user, below eye level, and its half
@@ -363,6 +472,9 @@ private const val ENTER_AHEAD = 0.3f
 private const val CANDLE_AHEAD = 0.6f
 private const val CANDLE_SIDE = 0.35f
 private const val CANDLE_DROP = -0.35f
+/** And where it goes with something in the way there: straight ahead, this near and this far down. */
+private const val CANDLE_NEAR = 0.4f
+private const val CANDLE_NEAR_DROP = -0.15f
 
 /** The attack: how far to the side the mosquito turns up, in meters, how long before it attacks, and the longest wait for it. */
 private const val ATTACK_SIDE = 1.3f
@@ -370,4 +482,11 @@ private const val ATTACK_DELAY_MS = 600L
 private const val ATTACK_MAX = 15f
 
 private const val STEP_PAUSE_MS = 800L
+/** How long after the squash that won it a badge is shown, on top of the step's pause. */
+private const val BADGE_AFTER_MS = 600L
+/** From the candle's touch to the card about it: its first two rings have just faded. */
+private const val TIP_AFTER_MS = 2_200L
+/** How long the bubble about the rank stays, in seconds, and the longest wait for the missions to be read. */
+private const val HINT_SECONDS = 8f
+private const val MISSIONS_MAX = 12f
 private const val TUTORIAL_POLL_MS = 100L

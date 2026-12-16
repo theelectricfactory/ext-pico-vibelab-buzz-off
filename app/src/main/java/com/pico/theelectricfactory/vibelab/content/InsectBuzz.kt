@@ -67,7 +67,7 @@ internal class InsectBuzz(parent: Entity) {
     /** The app went to the background: everything falls silent, and starts afresh on return. */
     fun silence() {
         (mosquito + wasp + listOfNotNull(fly)).forEach { voice ->
-            voice.player.stop()
+            voice.player.silence()
             voice.playing = false
             voice.volume = 0f
         }
@@ -194,7 +194,7 @@ internal class InsectBuzzSystem : System() {
         val position = insect.components[TransformComponent::class.java]?.position ?: return
         voice.emitter.components[TransformComponent::class.java]?.position = position
         if (!voice.playing && target > 0f) {
-            voice.player.seekTo(0)
+            voice.player.rewind()
             voice.player.setVolume(0f)
             // Set again on every start: a loop set only once, when the voice was made, may not survive
             // the stop at the end of the last attack.
@@ -220,7 +220,8 @@ internal class InsectBuzzSystem : System() {
 
     private fun stop(voice: InsectBuzz.Voice) {
         if (!voice.playing) return
-        voice.player.stop()
+        // Paused, not stopped: see rewind() in Sounds.kt.
+        voice.player.silence()
         voice.playing = false
         voice.volume = 0f
     }

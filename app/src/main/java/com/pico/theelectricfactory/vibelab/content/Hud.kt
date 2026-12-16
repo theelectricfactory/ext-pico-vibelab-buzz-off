@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import com.pico.spatial.core.ecs.Component
+import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.EntityQueryCondition
 import com.pico.spatial.core.ecs.SceneUpdateContext
 import com.pico.spatial.core.ecs.System
@@ -23,8 +24,8 @@ import kotlinx.coroutines.delay
 internal const val HUD_PANEL_ID = "hud"
 
 /**
- * The HUD's content: lives, score and play time, a gear for the settings — which pause the
- * round — and buttons to restart or leave, each of which asks first, on the confirm panel. Content only — the look is `HudBar` in
+ * The HUD's content: lives, score and play time, the player's rank, which opens their card,
+ * a gear for the settings — both pause the round — and buttons to restart or leave, each of which asks first, on the confirm panel. Content only — the look is `HudBar` in
  * `PanelStyle.kt`. Points and lives are Compose state and redraw on change; the clock ticks here.
  */
 @Composable
@@ -42,13 +43,26 @@ internal fun HudPanel() {
         score = formatScore(Score.points),
         time = formatClock(seconds),
         scoreLabel = tr(R.string.hud_score),
+        rank = Progress.rank,
+        rankLabel = tr(R.string.card_open),
         settingsLabel = tr(R.string.hud_settings),
         restartLabel = tr(R.string.hud_restart),
         leaveLabel = tr(R.string.hud_leave),
+        rankBeats = RankHint.showing,
+        onRank = { RankHint.hide(); Game.openCard() },
         onSettings = Game::openSettings,
         onRestart = { Game.askToConfirm(ConfirmAction.RESTART) },
         onLeave = { Game.askToConfirm(ConfirmAction.LEAVE) },
     )
+}
+
+/** Puts this panel [offset] from the HUD's centre, with the HUD at [hud], as if it were part of it; skipped while hidden. */
+internal fun Entity.standBy(hud: TransformComponent, offset: Vector3) {
+    if (!enabled) return
+    components[TransformComponent::class.java]?.apply {
+        position = hud.position + hud.quaternion.rotateVector(offset)
+        quaternion = hud.quaternion
+    }
 }
 
 /** Marks the HUD panel's entity for [HudSystem], and holds the heading it trails and its shake. */
@@ -126,6 +140,8 @@ internal class HudSystem : System() {
             // Face back along the direction, level side to side, tilted down toward the eyes.
             val facing = Math.toDegrees(atan2(-direction.x, -direction.z).toDouble()).toFloat()
             transform.eulerAngles = EulerAngles(HUD_TILT, facing, jolt * HUD_SHAKE_ROLL)
+            MissionBoard.follow(transform)
+            RankHint.follow(transform)
         }
     }
 

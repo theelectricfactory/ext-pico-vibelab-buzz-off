@@ -46,12 +46,14 @@ internal class IntroTitleComponent(val clips: List<AnimationResource>) : Compone
 
 /**
  * Loads the title under [parent] at [TITLE_AT], loops its `Idle` clip, and leaves it almost
- * invisible for [IntroTitleSystem] to pop in. The model faces +Z, so with no turn it faces the user.
+ * invisible for [IntroTitleSystem] to pop in, turned to face the user.
  */
 internal suspend fun loadIntroTitle(parent: Entity): Entity {
     val title = Entity.loadSuspend(TITLE_MODEL)
     title.components[TransformComponent::class.java]?.apply {
         setPosition(TITLE_AT)
+        // The model faces +Z: point that back at the user.
+        eulerAngles = EulerAngles(0f, Math.toDegrees(atan2(-titleAhead.x, -titleAhead.z).toDouble()).toFloat(), 0f)
         setScaleVector(Vector3(TITLE_SCALE * SPAWN_START_SCALE))
     }
     parent.addChild(title)
@@ -286,12 +288,12 @@ private fun TitleOrbitComponent.enter(next: OrbitStage) {
 private fun orbitPoint(orbit: TitleOrbitComponent): Vector3 {
     val path = orbit.orbit
     val bob = sin((orbit.elapsed + orbit.phase) * 2f * PI.toFloat() * ORBIT_BOB_HZ) * ORBIT_BOB
-    return TITLE_AT + Vector3(cos(orbit.angle) * path.radiusX, path.height + bob, sin(orbit.angle) * path.radiusZ)
+    return fromTitle(Vector3(cos(orbit.angle) * path.radiusX, path.height + bob, sin(orbit.angle) * path.radiusZ))
 }
 
 /** Where [orbit]'s insect flies in from: [ENTER_FROM_SIDE] off the title's right or left, at its orbit's height. */
 private fun entryPoint(orbit: TitleOrbitComponent): Vector3 =
-    TITLE_AT + Vector3(if (orbit.fromRight) ENTER_FROM_SIDE else -ENTER_FROM_SIDE, orbit.orbit.height, 0f)
+    fromTitle(Vector3(if (orbit.fromRight) ENTER_FROM_SIDE else -ENTER_FROM_SIDE, orbit.orbit.height, 0f))
 
 private fun easeOut(t: Float): Float = 1f - (1f - t) * (1f - t)
 
@@ -307,18 +309,25 @@ private fun easeOutBack(t: Float): Float {
 }
 
 /**
- * The title's centre: [TITLE_DISTANCE] straight ahead of the user — along the Stage's −Z, the way they
- * faced as it opened — and [TITLE_BELOW_EYES] below their eyes. Placed from where their head is as the
+ * The title's centre: [TITLE_DISTANCE] straight ahead of the user — along [titleAhead] — and [TITLE_BELOW_EYES] below their eyes. Placed from where their head is as the
  * intro opens ([anchorIntro]); this is a standing user's.
  */
 internal var TITLE_AT = Vector3(0f, 1.5f, -1.4f)
 
+/** Which way the title is from the user, level: the Stage's −Z, the way they faced as it opened, until [anchorIntro] says otherwise. */
+private var titleAhead = Vector3(0f, 0f, -1f)
+
+/** The spot [offset] from the title's centre as the user sees it: +X to their right, +Y up, +Z toward them. */
+internal fun fromTitle(offset: Vector3): Vector3 =
+    TITLE_AT + Vector3(-titleAhead.z, 0f, titleAhead.x) * offset.x + Vector3(0f, offset.y, 0f) - titleAhead * offset.z
+
 /**
- * Places the intro around the user's head as it is now: the title, and the box the fly comes to buzz
+ * Places the intro [ahead] of the user's head as it is now, level and one long: the title, and the box the fly comes to buzz
  * in. Head tracking may not have its first pose yet as the Stage opens, so it waits up to
  * [HEAD_WAIT_MS] for one; without it, it keeps a standing user's places.
  */
-internal suspend fun anchorIntro() {
+internal suspend fun anchorIntro(ahead: Vector3) {
+    titleAhead = ahead
     var waited = 0L
     while (!HeadInput.tracked() && waited < HEAD_WAIT_MS) {
         delay(HEAD_POLL_MS)
@@ -326,8 +335,8 @@ internal suspend fun anchorIntro() {
     }
     if (!HeadInput.tracked()) return
     val head = userHeadPosition()
-    TITLE_AT = Vector3(head.x, head.y - TITLE_BELOW_EYES, head.z - TITLE_DISTANCE)
-    val fly = Vector3(head.x, head.y - INTRO_FLY_BELOW_EYES, head.z - INTRO_FLY_DISTANCE)
+    TITLE_AT = head + ahead * TITLE_DISTANCE - Vector3(0f, TITLE_BELOW_EYES, 0f)
+    val fly = head + ahead * INTRO_FLY_DISTANCE - Vector3(0f, INTRO_FLY_BELOW_EYES, 0f)
     INTRO_ZONE = BoxZone(min = fly - INTRO_FLY_HALF_SIZE, max = fly + INTRO_FLY_HALF_SIZE)
 }
 

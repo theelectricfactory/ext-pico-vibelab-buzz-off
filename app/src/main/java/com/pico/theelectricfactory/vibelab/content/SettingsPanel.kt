@@ -11,9 +11,9 @@ internal const val INTRO_SETTINGS_ID = "intro_settings"
 
 /**
  * The settings panel, opened by a gear — by the intro's title, on the HUD, on the game-over
- * panel: the language, and music and sounds on or off — the music starts on at every launch. Each change takes effect, and is saved, the
- * moment it is made; the panels redraw in the new language at once. Over a round it says the game is
- * paused, as it is until the panel closes.
+ * panel: the language, and the music's and the sounds' volume — the music starts full at every launch.
+ * Each change takes effect the moment it is made, and the language and sounds are saved; the panels redraw in the new language at once. Over a round it says the game is
+ * paused, as it is until the panel closes. Its last row erases the player's progress, after asking.
  *
  * Content only — the look comes from `PanelStyle.kt`. Always drawn, so it stays whole while it pops
  * out; its entity is hidden while it is closed.
@@ -38,10 +38,18 @@ internal fun SettingsPanel() {
                 )
             }
             SettingsRow(label = tr(R.string.settings_music)) {
-                SettingsSwitch(on = Settings.musicOn, label = tr(R.string.settings_music), onToggle = Settings::setMusic)
+                SettingsSlider(value = Settings.musicVolume, label = tr(R.string.settings_music), onChange = Settings::changeMusic)
             }
             SettingsRow(label = tr(R.string.settings_sounds)) {
-                SettingsSwitch(on = Settings.soundsOn, label = tr(R.string.settings_sounds), onToggle = Settings::setSounds)
+                SettingsSlider(
+                    value = Settings.soundsVolume,
+                    label = tr(R.string.settings_sounds),
+                    onChange = Settings::changeSounds,
+                    onDone = Settings::soundsChosen,
+                )
+            }
+            SettingsRow(label = tr(R.string.settings_progress)) {
+                SettingsButton(text = tr(R.string.settings_reset), onClick = Game::askToReset)
             }
         }
         SummaryButtons {

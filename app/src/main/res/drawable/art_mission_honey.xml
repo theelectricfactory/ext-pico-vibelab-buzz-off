@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="130dp"
+    android:height="130dp"
+    android:viewportWidth="130"
+    android:viewportHeight="130">
+    <path
+        android:pathData="M31 44C10 62 8 98 30 116Q36 121 44 121H86Q94 121 100 116C122 98 120 62 99 44Z"
+        android:strokeColor="#8A4A06"
+        android:strokeWidth="3.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="10" android:startY="60" android:endX="120" android:endY="70">
+                <item android:offset="0.000" android:color="#FFB61E" />
+                <item android:offset="0.333" android:color="#FFD968" />
+                <item android:offset="0.667" android:color="#FFA80F" />
+                <item android:offset="1.000" android:color="#E07C00" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M110 66C116 88 110 106 98 115Q92 119.500 86 119.500H44C78 118 102 102 110 66Z"
+        android:fillColor="#1B0B3A"
+        android:fillAlpha="0.14" />
+    <path
+        android:pathData="M44 84H86Q91 84 91 89V103Q91 108 86 108H44Q39 108 39 103V89Q39 84 44 84Z"
+        android:fillColor="#FFF6D6"
+        android:strokeColor="#8A4A06"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M73.5 96.0L69.2 103.4L60.8 103.4L56.5 96.0L60.8 88.6L69.2 88.6Z"
+        android:fillColor="#FFC22E"
+        android:strokeColor="#8A4A06"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M27 35H103V47C103 54 93 54 93 47C93 42 85 42 85 48V62C85 71 72 71 72 62V54C72 48 63 48 63 54V58C63 65 52 65 52 58V49C52 43 43 43 43 49C43 55 27 55 27 46Z"
+        android:strokeColor="#8A4A06"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="35" android:endX="0" android:endY="70" android:startColor="#FFF08A" android:endColor="#FFCB2E" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M78.500 50V61"
+        android:strokeColor="#FFFBE0"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M29 20H101Q107 20 107 26V32Q107 38 101 38H29Q23 38 23 32V26Q23 20 29 20Z"
+        android:strokeColor="#6E3008"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="20" android:endX="0" android:endY="38" android:startColor="#F09A4A" android:endColor="#B9571A" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M31 25.500H74"
+        android:strokeColor="#FFCF9E"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M57.50 14.00A7.5 7.5 0 1 1 72.50 14.00A7.5 7.5 0 1 1 57.50 14.00Z"
+        android:strokeColor="#6E3008"
+        android:strokeWidth="3.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="6" android:endX="0" android:endY="22" android:startColor="#F09A4A" android:endColor="#B9571A" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M20.12 73.03A4 12 14 1 1 27.88 74.97A4 12 14 1 1 20.12 73.03Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.6" />
+</vector>

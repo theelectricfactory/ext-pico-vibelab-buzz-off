@@ -228,7 +228,7 @@ internal class CalloutSystem : System() {
 /**
  * Combos: squash bad bugs one after another, each within [COMBO_WINDOW_MS] of the last, and from the
  * second on every one adds a bonus that grows with the chain — +15 at x2, +20 at x3, +30 at x4, +45
- * at x5, the step growing by 5 each time — and a callout that grows with it: NICE!, POW!, SMACK!,
+ * at x5, the step growing by 5 each time, up to +[COMBO_MAX_BONUS] a bug — and a callout that grows with it: NICE!, POW!, SMACK!,
  * then SPLAT! from x5, tagged "x2", "x3"… All the bugs of one clap count. Squashing a good bug, or
  * being stung, breaks the chain.
  */
@@ -236,24 +236,33 @@ internal object Combo {
     /** How many bad bugs in a row so far; 0 with none. */
     var chain = 0
         private set
+    /** How many of those, the last ones, the honey had not drawn. */
+    private var unlured = 0
+    /** When the last bad bug went, in [GameTime]: a pause in the middle does not cost the chain. */
     private var lastAt = 0L
 
+    /** Whether another bad bug now would still carry the chain on. */
+    val live: Boolean
+        get() = chain > 0 && GameTime.now() - lastAt <= COMBO_WINDOW_MS
+
     /**
-     * A bug of [type] was squashed at [position]: extends or starts the chain, scores the bonus and
+     * A bug of [type] was squashed at [position], [lured] there by honey or not: extends or starts the chain, scores the bonus and
      * shows the callout — or, for a good bug, breaks the chain with a BZZT!. Returns the chain now.
      */
-    fun squashed(type: InsectType, position: Vector3): Int {
+    fun squashed(type: InsectType, position: Vector3, lured: Boolean): Int {
         if (type.good) {
             chain = 0
             Callouts.above(position, Words.BZZT, sinks = true)
             return 0
         }
-        val now = SystemClock.elapsedRealtime()
-        chain = if (chain > 0 && now - lastAt <= COMBO_WINDOW_MS) chain + 1 else 1
+        val now = GameTime.now()
+        chain = if (live) chain + 1 else 1
+        unlured = if (lured) 0 else if (chain > 1) unlured + 1 else 1
         lastAt = now
         if (chain >= 2) {
             val bonus = bonusFor(chain)
             Score.addBonus(bonus)
+            Progress.combo(chain, unlured, bonus)
             Callouts.combo(position, wordFor(chain).copy(tag = "x$chain"))
         }
         return chain
@@ -270,8 +279,9 @@ internal object Combo {
         lastAt = 0L
     }
 
-    /** +15 at x2, then the step grows by 5 each time: 20, 30, 45, 65, 90… */
-    private fun bonusFor(chain: Int): Int = COMBO_FIRST_BONUS + COMBO_STEP * ((chain - 2) * (chain - 1) / 2)
+    /** +15 at x2, then the step grows by 5 each time: 20, 30, 45, 65, 90, and [COMBO_MAX_BONUS] from x8 on. */
+    private fun bonusFor(chain: Int): Int =
+        (COMBO_FIRST_BONUS + COMBO_STEP * ((chain - 2) * (chain - 1) / 2)).coerceAtMost(COMBO_MAX_BONUS)
 
     private fun wordFor(chain: Int): Callout =
         when (chain) {
@@ -287,6 +297,11 @@ private const val COMBO_WINDOW_MS = 1_000L
 /** The x2 bonus, and how much the step between bonuses grows each time. */
 private const val COMBO_FIRST_BONUS = 15
 private const val COMBO_STEP = 5
+/**
+ * The most one bug adds. Only the honey's swarms chain this far: uncapped, one jar could be
+ * worth more than the rest of the round.
+ */
+private const val COMBO_MAX_BONUS = 100
 /** Squashes this close together are one clap's: the combo callout grows rather than stacks. */
 private const val SAME_CLAP_MS = 150L
 

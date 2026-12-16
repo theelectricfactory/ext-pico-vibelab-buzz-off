@@ -85,7 +85,7 @@ internal object Escorts {
 }
 
 /** On an attack: on the way to the face, at it, or lunging. */
-private val ATTACKING = setOf(StrikeStage.APPROACH, StrikeStage.TAUNT, StrikeStage.WINDUP, StrikeStage.LUNGE)
+internal val ATTACKING = setOf(StrikeStage.APPROACH, StrikeStage.TAUNT, StrikeStage.WINDUP, StrikeStage.LUNGE)
 
 /**
  * Where an escort heads now, from [position]: straight for the attacker while the attack lasts, then

@@ -28,6 +28,8 @@
     <string name="over_record_subtitle">You beat your best score.</string>
     <string name="over_title">Game over</string>
     <string name="over_subtitle">The bugs got you this time.</string>
+    <string name="over_ended_title">Well done!</string>
+    <string name="over_ended_subtitle">You completed all three missions.</string>
     <string name="stat_time">TIME</string>
     <string name="stat_score">SCORE</string>
     <string name="stat_best">BEST</string>
@@ -39,9 +41,16 @@
     <string name="confirm_leave_subtitle">This round\'s score won\'t be saved.</string>
     <string name="confirm_restart_title">Restart?</string>
     <string name="confirm_restart_subtitle">Your score and time start over.</string>
+    <string name="confirm_end_title">End the round?</string>
+    <string name="confirm_end_subtitle">All missions done! End here, or go for more points?</string>
     <string name="button_keep_playing">Keep playing</string>
     <string name="button_leave">Leave</string>
     <string name="button_restart">Restart</string>
+    <string name="button_end">End round</string>
+    <string name="confirm_reset_title">Reset progress?</string>
+    <string name="confirm_reset_subtitle">You lose your rank, badges and best score, and the tutorial plays again.</string>
+    <string name="button_cancel">Cancel</string>
+    <string name="button_reset">Reset</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
@@ -49,6 +58,8 @@
     <string name="settings_language">LANGUAGE</string>
     <string name="settings_music">MUSIC</string>
     <string name="settings_sounds">SOUNDS</string>
+    <string name="settings_progress">PROGRESS</string>
+    <string name="settings_reset">Reset</string>
     <string name="settings_done">Done</string>
     <!-- Each language by its own name, whatever the app is in: not translated. -->
     <string name="language_english" translatable="false">English</string>
@@ -62,4 +73,123 @@
     <string name="callout_ouch">OUCH!</string>
     <string name="callout_itchy">ITCHY!</string>
     <string name="callout_bzzt">BZZT!</string>
+
+    <!-- Player card -->
+    <string name="card_open">Player card</string>
+    <string name="card_rank">RANK %1$s</string>
+    <string name="card_next_how">Complete all three in one round to rank up.</string>
+    <string name="card_next_rank">Next rank: %1$s</string>
+    <string name="card_top_how">No more missions. Go for every badge and a new best score!</string>
+    <string name="card_top_rank">You have the highest rank!</string>
+    <string name="card_missions">CURRENT MISSIONS</string>
+    <string name="card_badges">BADGES</string>
+    <string name="card_of">%1$s / %2$s</string>
+
+    <!-- Ranks -->
+    <string name="rank_rookie_swatter">Rookie Swatter</string>
+    <string name="rank_gentle_hands">Gentle Hands</string>
+    <string name="rank_gadget_pro">Gadget Pro</string>
+    <string name="rank_sting_dodger">Sting Dodger</string>
+    <string name="rank_combo_clapper">Combo Clapper</string>
+    <string name="rank_swarm_breaker">Swarm Breaker</string>
+    <string name="rank_wasp_hunter">Wasp Hunter</string>
+    <string name="rank_untouchable">Untouchable</string>
+    <string name="rank_exterminator">Exterminator</string>
+    <string name="rank_bug_legend">Bug Legend</string>
+
+    <!-- What to do, for a mission or a badge. %1$s is how many, or a time ("1:30"). -->
+    <string name="goal_flies">Squash %1$s flies</string>
+    <string name="goal_mosquitoes">Squash %1$s mosquitoes</string>
+    <string name="goal_wasps">Squash %1$s wasps</string>
+    <string name="goal_wasps_attacking">Squash %1$s wasps mid-attack</string>
+    <string name="goal_wasps_clap">Squash %1$s wasps in one clap</string>
+    <string name="goal_bad_bugs">Squash %1$s bad bugs</string>
+    <string name="goal_survive">Survive for %1$s</string>
+    <string name="goal_gentle_time">Spare the good bugs for %1$s</string>
+    <string name="goal_gentle_row">Squash %1$s bad bugs without a good one</string>
+    <string name="goal_power_ups">Use %1$s power-ups</string>
+    <string name="goal_power_up_kinds">Use %1$s different power-ups</string>
+    <string name="goal_slowed">Squash %1$s bad bugs slowed by citronella</string>
+    <string name="goal_dodges">Dodge %1$s attacks</string>
+    <string name="goal_sting_free">Go %1$s without a sting</string>
+    <string name="goal_combos_x3">Reach a x3 combo %1$s times</string>
+    <string name="goal_combo">Reach a x%1$s combo without honey</string>
+    <string name="goal_combo_points">Earn %1$s combo points</string>
+    <string name="goal_claps_two">Get 2 or more bugs in a clap, %1$s times</string>
+    <string name="goal_clap">Squash %1$s bad bugs in one clap</string>
+    <string name="goal_honey">Squash %1$s bugs around one honey jar</string>
+    <string name="goal_score">Score %1$s points</string>
+    <string name="goal_flawless">Go %1$s: no stings, no good bugs hit</string>
+
+    <!-- Badges: the name, and how to win those no goal above describes -->
+    <string name="badge_fly_swatter">Fly Swatter</string>
+    <string name="badge_mosquito_hunter">Mosquito Hunter</string>
+    <string name="badge_wasp_slayer">Wasp Slayer</string>
+    <string name="badge_cant_touch_me">Can\'t Touch Me</string>
+    <string name="badge_gadget_collector">Gadget Collector</string>
+    <string name="badge_zen_gardener">Zen Gardener</string>
+    <string name="badge_zen_gardener_how">Last 1:30 or more without hitting a good bug, in %1$s rounds</string>
+    <string name="badge_record_breaker">Record Breaker</string>
+    <string name="badge_record_breaker_how">Beat your best score %1$s times</string>
+    <string name="badge_climber">Climber</string>
+    <string name="badge_climber_how">Reach rank %1$s</string>
+    <string name="badge_first_clap">First Clap</string>
+    <string name="badge_first_clap_how">Squash your first bug</string>
+    <string name="badge_take_out_the_trash">Take Out the Trash</string>
+    <string name="badge_take_out_the_trash_how">Pick up a squashed bug and drop it</string>
+    <string name="badge_full_set">Full Set</string>
+    <string name="badge_full_set_how">Squash all five kinds of bug in one round</string>
+    <string name="badge_flower_crasher">Flower Crasher</string>
+    <string name="badge_flower_crasher_how">Squash a butterfly, and nothing else, while it flutters by the flowers</string>
+    <string name="badge_full_toolbox">Full Toolbox</string>
+    <string name="badge_full_toolbox_how">Use all five power-ups in one round</string>
+    <string name="badge_rainbow">Rainbow</string>
+    <string name="badge_rainbow_how">Squash a fly, mosquito, wasp, ladybug and butterfly, in that order and with nothing in between</string>
+    <string name="badge_bullet_time">Bullet Time</string>
+    <string name="badge_bullet_time_how">Dodge an attack while the citronella slows the bugs</string>
+    <string name="badge_purist">Purist</string>
+    <string name="badge_purist_how">Survive the first 2:30 of a round without using a power-up</string>
+    <string name="badge_slippery">Slippery</string>
+    <string name="badge_slippery_how">Dodge three attacks in a row without getting stung</string>
+    <string name="badge_marathon">Marathon</string>
+    <string name="badge_marathon_how">Survive for 5:00 in one round</string>
+    <string name="badge_comeback">Comeback</string>
+    <string name="badge_comeback_how">Score 1,000 points on your last half heart</string>
+    <string name="badge_full_house">Full House</string>
+    <string name="badge_full_house_how">Squash a fly, a mosquito and a wasp in one clap, without honey</string>
+    <string name="badge_hanging_by_a_thread">Hanging by a Thread</string>
+    <string name="badge_hanging_by_a_thread_how">Survive 30 seconds on your last half heart</string>
+    <string name="badge_collateral_damage">Collateral Damage</string>
+    <string name="badge_collateral_damage_how">Hit a bad bug and a good one in the same clap</string>
+    <string name="badge_peace_and_love">Peace &amp; Love</string>
+    <string name="badge_peace_and_love_how">Go a whole minute without squashing anything</string>
+    <string name="badge_perfect_zero">Perfect Zero</string>
+    <string name="badge_perfect_zero_how">Squash some bugs and still end a round with exactly 0 points</string>
+    <string name="level_bronze">BRONZE</string>
+    <string name="level_silver">SILVER</string>
+    <string name="level_gold">GOLD</string>
+    <string name="badge_special">SPECIAL</string>
+    <string name="badge_epic">EPIC</string>
+    <string name="badge_goal">%1$s: %2$s</string>
+    <!-- The tutorial, once the citronella candle has been touched. -->
+    <string name="slow_tip_title">Slow motion!</string>
+    <string name="slow_tip_text">Citronella slows the bugs down for a few seconds. Now\'s your chance: clap them!</string>
+    <!-- The tutorial, before the first attack. -->
+    <string name="attack_tip_title">Watch out!</string>
+    <string name="attack_tip_text">Mosquitoes and wasps will try to sting you. Clap them before they reach you, or move your head away to dodge them!</string>
+    <!-- The tutorial, pointing at the rank on the HUD. -->
+    <string name="rank_hint_title">This is your rank!</string>
+    <string name="rank_hint_text">Tap it any time to see your progress</string>
+
+    <!-- A badge just won, over the paused game. -->
+    <string name="badge_won">NEW BADGE!</string>
+    <string name="badge_won_tap">Tap to keep playing</string>
+
+    <!-- The button over the missions, once all three are done. -->
+    <string name="missions_end">End round early</string>
+
+    <!-- What a round brought, before the game-over panel. -->
+    <string name="round_missions_all">Missions complete!</string>
+    <string name="round_rank_up">RANK UP!</string>
+    <string name="round_next">Clap or tap to continue</string>
 </resources>

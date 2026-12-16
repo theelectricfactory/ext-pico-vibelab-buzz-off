@@ -338,6 +338,11 @@ internal class FlightComponent(val style: FlightStyle, val zone: FlightZone = FL
     var gustLeft = 0f
     /** Whether it is flying to a honey jar or a flower pot rather than by its own style. */
     var lured = false
+    /** When the last jar or pot that drew it went, as [elapsed]; see [gathered]. */
+    var freedAt = Float.NEGATIVE_INFINITY
+    /** Drawn to a jar or a pot, or so lately that it has not scattered yet. */
+    val gathered: Boolean
+        get() = lured || elapsed - freedAt < SCATTER_TIME
     /**
      * Strike only, while taunting: a dodge away from the user's hands — the burst it darts off with,
      * dying away fast, and how far its taunting spot is pushed back, easing back slowly — and whether
@@ -428,6 +433,15 @@ internal object StrikeToken {
     /** The attacker is done, or was squashed: the next countdown starts. */
     fun release(flight: FlightComponent) {
         if (holder === flight) holder = null
+    }
+
+    /** Whether an attack is at its last instant, drawing back or lunging: under a second. */
+    val striking: Boolean
+        get() = holder?.strikeStage.let { it == StrikeStage.WINDUP || it == StrikeStage.LUNGE }
+
+    /** The game was held to show something: the next attack waits at least [STRIKE_BREATH] more seconds. */
+    fun breathe() {
+        countdown = countdown?.coerceAtLeast(STRIKE_BREATH)
     }
 
     /** Frees the token whoever holds it and starts over: a new round, or every insect is gone. */
@@ -561,6 +575,7 @@ internal class InsectFlightSystem : System() {
             if (flight.lured && lure == null) {
                 // The jar or the pot is gone: back to its own flight, from a fresh waypoint.
                 flight.lured = false
+                flight.freedAt = flight.elapsed
                 flight.target = null
             }
             val step =
@@ -645,7 +660,7 @@ internal class InsectFlightSystem : System() {
             flight.target?.takeIf { Vector3.distance(it, position) > ARRIVE_DISTANCE && lure.holds(it) }
                 // Clamped, so a waypoint inside the user's personal space is one it can reach.
                 ?: flight.zone.clamp(lure.randomPoint()).also { flight.target = it }
-        val near = Vector3.distance(position, lure.center) <= lure.radius * LURE_NEAR
+        val near = lure.near(position)
         val speed =
             when {
                 !near -> LURE_TRAVEL_SPEED
@@ -1084,11 +1099,13 @@ private const val TAUNT_AGILITY_HARDEST = 1.5f
 private const val LUNGE_SPEED_HARDEST = 2f
 /**
  * How quickly a lunge turns after the head, per second; 0, a straight lunge, at the easy end. At the
- * hardest it all but tracks the head: by four minutes the game is meant to be unwinnable.
+ * hardest it all but tracks the head: by three minutes the game is meant to be unwinnable.
  */
 private const val LUNGE_HOMING_HARDEST = 6f
 /** Seconds into a round before the attack countdown starts. */
 private const val STRIKE_GRACE = 10f
+/** The least wait, in seconds, for the next attack after the game was held: time to look back at the room. */
+private const val STRIKE_BREATH = 2f
 /** Seconds between one attack ending and the next starting, at the start of the countdown… */
 private const val STRIKE_GAP_START_MIN = 3f
 private const val STRIKE_GAP_START_MAX = 15f
@@ -1226,10 +1243,10 @@ private const val LURE_TRAVEL_SPEED = 0.8f
 /** …and once there: bad bugs swarming the jar, good ones idling at the flowers. */
 private const val LURE_SWARM_SPEED = 0.3f
 private const val LURE_SETTLED_SPEED = 0.1f
-/** Within this many times the lure's radius it counts as there, and slows down. */
-private const val LURE_NEAR = 1.5f
 private const val LURE_STEERING = 4f
 private const val LURE_WOBBLE = 0.05f
+/** Seconds until those it gathered have scattered, once it is gone. */
+private const val SCATTER_TIME = 3f
 
 // The zone around the user; see AroundUser. Distances in meters.
 private const val AROUND_USER_RADIUS = 2.0f

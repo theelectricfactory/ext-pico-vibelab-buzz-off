@@ -51,6 +51,7 @@ internal object Lives {
         // the combo chain is broken.
         ParticlesInput.particles?.ouch(amount)
         Combo.stung(amount)
+        Progress.stung()
         GameAudio.stung(amount)
         if (lives <= 0f) Game.over()
     }
@@ -103,6 +104,7 @@ internal object Stats {
 
     fun dodged() {
         dodges += 1
+        Progress.dodged(slowed = PowerUpEffects.slowed)
     }
 
     fun reset() {
@@ -124,6 +126,10 @@ internal object Records {
     /** Null until a round has been played: a first score of 0, or below, is still a record. */
     private var bestPoints: Int? = null
 
+    /** Whether there is a best score to beat: a round has been played before. */
+    val hasBest: Boolean
+        get() = bestPoints != null
+
     fun load(context: Context) {
         val store = context.getSharedPreferences(RECORDS_FILE, Context.MODE_PRIVATE)
         prefs = store
@@ -131,7 +137,14 @@ internal object Records {
         bestPoints = if (store.contains(KEY_BEST_POINTS)) store.getInt(KEY_BEST_POINTS, 0) else null
     }
 
-    fun submit(seconds: Long, points: Int): RoundResult {
+    /** Forgets them, for good. */
+    fun reset() {
+        prefs?.edit()?.clear()?.apply()
+        bestSeconds = 0L
+        bestPoints = null
+    }
+
+    fun submit(seconds: Long, points: Int, ended: Boolean): RoundResult {
         val newBestTime = seconds > bestSeconds
         val newBestPoints = bestPoints.let { it == null || points > it }
         if (newBestTime) bestSeconds = seconds
@@ -141,7 +154,7 @@ internal object Records {
             bestPoints?.let { putInt(KEY_BEST_POINTS, it) }
             apply()
         }
-        return RoundResult(seconds, points, bestSeconds, bestPoints ?: points, newBestTime, newBestPoints)
+        return RoundResult(seconds, points, bestSeconds, bestPoints ?: points, newBestTime, newBestPoints, ended)
     }
 }
 
@@ -150,6 +163,9 @@ internal fun formatScore(points: Int): String = "%,d".format(Locale.US, points)
 
 /** "01:05" for 65 seconds. */
 internal fun formatClock(seconds: Long): String = "%02d:%02d".format(seconds / 60, seconds % 60)
+
+/** "1:05" for 65 seconds: as it reads within a sentence. */
+internal fun formatMinutes(seconds: Int): String = "%d:%02d".format(Locale.US, seconds / 60, seconds % 60)
 
 private const val RECORDS_FILE = "buzzoff_records"
 private const val KEY_BEST_SECONDS = "best_seconds"
