@@ -27,11 +27,11 @@ internal object Difficulty {
 /** Seconds the difficulty stays at its easiest: none — it starts climbing as the tutorial ends. */
 private const val DIFFICULTY_FLAT = 0f
 
-/** Seconds until it is at its hardest: four minutes after the tutorial. */
-private const val DIFFICULTY_RAMP = 240f
+/** Seconds until it is at its hardest: three minutes after the tutorial. */
+private const val DIFFICULTY_RAMP = 180f
 
 /**
- * The curve's shape, in seconds: smaller is flatter for longer, then steeper. At 80 s the level is
- * about 0.1 at 1:30, 0.2 at 2:15, 0.4 at 3:00, 0.65 at 3:30 and 1 at 4:00.
+ * The curve's shape, in seconds: smaller is flatter for longer, then steeper. At 70 s the level is
+ * about 0.1 at 1:10, 0.2 at 1:40, 0.4 at 2:10, 0.65 at 2:35 and 1 at 3:00.
  */
-private const val DIFFICULTY_TAU = 80f
+private const val DIFFICULTY_TAU = 70f

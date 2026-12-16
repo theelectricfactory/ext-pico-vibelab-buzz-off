@@ -45,10 +45,12 @@ private const val TAG = "FullSpaceStage"
 fun FullSpaceStage() {
     // Parent of every insect, set once the SpatialView has built the scene.
     var insects by remember { mutableStateOf<Entity?>(null) }
+    val context = LocalContext.current
+    // Rank, missions and badges, kept on the device across sessions; before a round can start.
+    remember { Progress.load(context) }
     // Every time the Stage opens it starts at the intro, with a clean score. Runs during the first
     // composition, before any effect reads the phase.
     remember { Game.reset() }
-    val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // Best time and score, kept on the device across sessions.
     remember { Records.load(context) }
@@ -90,7 +92,7 @@ fun FullSpaceStage() {
         headTracking.start()
         HeadInput.provider = headTracking
         val feedback = FeedbackSounds(context).also { GameAudio.feedback = it }
-        val music = BackgroundMusic(context, startNow = Game.phase != GamePhase.INTRO).also { GameAudio.music = it }
+        val music = BackgroundMusic(context).also { GameAudio.music = it }
         // The music stops with the app in the background, and picks up where it left off on return;
         // the insects' buzzing falls silent, and starts afresh.
         val musicLifecycle = LifecycleEventObserver { _, event ->
@@ -123,12 +125,16 @@ fun FullSpaceStage() {
         registerSystem<ShieldGlowSystem>()
         registerSystem<InsectBuzzSystem>()
         registerSystem<ParticleSystem>()
+        registerSystem<ProgressSystem>()
+        registerSystem<BadgeWonSystem>()
         onDispose {
             RoomMeshInput.mesh?.release()
             RoomMeshInput.mesh = null
             unregisterSystem<ShieldGlowSystem>()
             unregisterSystem<InsectBuzzSystem>()
             unregisterSystem<ParticleSystem>()
+            unregisterSystem<ProgressSystem>()
+            unregisterSystem<BadgeWonSystem>()
             ParticlesInput.release()
             InsectBuzzInput.buzz?.release()
             InsectBuzzInput.buzz = null
@@ -179,6 +185,17 @@ fun FullSpaceStage() {
         }
     }
 
+    // The music comes in with the intro: once the system's permission dialogs, if any, are out of the way.
+    LaunchedEffect(Unit) {
+        TrackingPermissions.awaitAnswer()
+        if (Game.phase == GamePhase.INTRO) GameAudio.music?.playIntro() else GameAudio.music?.start()
+    }
+
+    // Back to the title, after erasing the progress.
+    LaunchedEffect(Game.introAgain) {
+        if (insects != null && Game.introAgain > 0) Game.reopenIntro()
+    }
+
     // The game's insects start once the intro fly is squashed; cancelled with the Stage, which stops the spawning.
     LaunchedEffect(insects, Game.phase) {
         val root = insects ?: return@LaunchedEffect
@@ -186,11 +203,22 @@ fun FullSpaceStage() {
         runInsectSpawner(root)
     }
 
-    // The tutorial, in the round the intro leads into; the spawners hold off while it plays.
+    // The tutorial, in the first round ever; the spawners hold off while it plays.
     LaunchedEffect(insects, Game.phase) {
         val root = insects ?: return@LaunchedEffect
         if (Game.phase != GamePhase.PLAYING) return@LaunchedEffect
         Tutorial.run(root)
+    }
+
+    // The missions over the HUD, from the start of each round — one started over, too.
+    LaunchedEffect(insects, Game.phase, PlayClock.startedAt) {
+        if (insects == null || Game.phase != GamePhase.PLAYING || PlayClock.startedAt == 0L) return@LaunchedEffect
+        MissionBoard.run()
+    }
+
+    // What the round brought, when it ends with something to tell; then the game-over panel.
+    LaunchedEffect(insects, RoundEnd.round) {
+        if (insects != null) RoundEnd.run()
     }
 
     // The good bugs that come along with an attack, brought in as they are asked for; with each round.
@@ -273,11 +301,16 @@ fun FullSpaceStage() {
             PowerUpPrompt.attach(attachments.entity(id = POWER_UP_PROMPT_ID)?.also { root.addChild(it) })
             val prompt = attachments.entity(id = INTRO_PROMPT_ID)
             val introSettings = attachments.entity(id = INTRO_SETTINGS_ID)
+            val introRank = attachments.entity(id = INTRO_RANK_ID)
             if (INTRO_ENABLED) {
-                Game.openIntro(root, prompt, introSettings)
+                // The system's permission dialogs first, the title after them. Everything above is
+                // ready by then, and the intro is placed around the user as they are once they answer.
+                TrackingPermissions.awaitAnswer()
+                Game.openIntro(root, prompt, introSettings, introRank)
             } else {
                 prompt?.enabled = false
                 introSettings?.enabled = false
+                introRank?.enabled = false
             }
             Game.attach(
                 root,
@@ -285,7 +318,13 @@ fun FullSpaceStage() {
                 gameOverPanel = attachments.entity(id = GAME_OVER_PANEL_ID),
                 confirm = attachments.entity(id = CONFIRM_PANEL_ID),
                 settings = attachments.entity(id = SETTINGS_PANEL_ID),
+                card = attachments.entity(id = PLAYER_CARD_ID),
+                badge = attachments.entity(id = BADGE_WON_ID),
+                tip = attachments.entity(id = TIP_PANEL_ID),
             )
+            MissionBoard.attach(root, attachments.entity(id = MISSION_BOARD_ID))
+            RankHint.attach(root, attachments.entity(id = RANK_HINT_ID))
+            RoundEnd.attach(root, attachments.entity(id = ROUND_END_ID))
             insects = root
         },
         attachments = {
@@ -299,6 +338,19 @@ fun FullSpaceStage() {
             AttachmentPanel(id = CONFIRM_PANEL_ID, alignment = PANEL_ANCHOR) { ConfirmPanel() }
             AttachmentPanel(id = SETTINGS_PANEL_ID, alignment = PANEL_ANCHOR) { SettingsPanel() }
             AttachmentPanel(id = INTRO_SETTINGS_ID, alignment = PANEL_ANCHOR) { IntroSettingsButton() }
+            AttachmentPanel(id = PLAYER_CARD_ID, alignment = PANEL_ANCHOR) { PlayerCardPanel() }
+            AttachmentPanel(id = INTRO_RANK_ID, alignment = PANEL_ANCHOR) { IntroRankButton() }
+            AttachmentPanel(id = BADGE_WON_ID, alignment = PANEL_ANCHOR) { BadgeWonPanel() }
+            AttachmentPanel(id = TIP_PANEL_ID, alignment = PANEL_ANCHOR) { TutorialTipPanel() }
+            AttachmentPanel(id = ROUND_END_ID, alignment = PANEL_ANCHOR) { RoundEndPanel() }
+            // By its corner: its tail points at the HUD's insignia.
+            AttachmentPanel(id = RANK_HINT_ID, alignment = AttachmentPanelComponent.Alignment.TOP_LEFT) {
+                RankHintPanel()
+            }
+            // By its lower edge: it stands on the HUD.
+            AttachmentPanel(id = MISSION_BOARD_ID, alignment = AttachmentPanelComponent.Alignment.BOTTOM_CENTER) {
+                MissionBoardPanel()
+            }
             for (slot in 0 until CALLOUT_COUNT) {
                 AttachmentPanel(id = calloutId(slot), alignment = PANEL_ANCHOR) {
                     CalloutPanel(slot, callouts[slot])

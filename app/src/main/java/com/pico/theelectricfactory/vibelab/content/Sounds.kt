@@ -25,15 +25,27 @@ private const val TAG = "Sounds"
 private val GOOD_SOUNDS = listOf("audio/Good.wav", "audio/Good2.wav", "audio/Good3.wav")
 private const val WRONG_SOUND = "audio/Wrong.wav"
 
-/** The round is over: [BUG_MASTER_SOUND] when it beat the best score, [GAME_OVER_SOUND] when not. Plain stereo. */
+/**
+ * The round is over: [BUG_MASTER_SOUND] when the rank went up or it beat the best score, [GAME_OVER_SOUND]
+ * when not. Plain stereo.
+ */
 private const val BUG_MASTER_SOUND = "audio/BugMaster.wav"
 private const val GAME_OVER_SOUND = "audio/GameOver.wav"
 
 /** A power-up tapped: the moment it is set off. Plain stereo: the tap is the user's own, like a click. */
 private const val POWER_UP_ACTIVATION_SOUND = "audio/PowerUpActivation.wav"
 
+/**
+ * A mission completed, and a badge won: rising mallet notes, in the music's own key and tempo. Plain stereo.
+ */
+private const val MISSION_DONE_SOUND = "audio/MissionDone.wav"
+private const val BADGE_WON_SOUND = "audio/BadgeWon.wav"
+
 /** A tap on any panel button: a soft, toy-like squeeze. Not placed in the room: the click is the user's own. */
 private const val CLICK_SOUND = "audio/tap.wav"
+
+/** A small panel coming in by itself: a soft pop. */
+private const val POP_SOUND = "audio/Pop.wav"
 
 /** A sting landing. Plain stereo too: it happens on the user's own face, so it comes from nowhere. */
 private const val STING_SOUND = "audio/Sting.wav"
@@ -45,7 +57,7 @@ private const val STING_SOUND = "audio/Sting.wav"
 private const val GAME_MUSIC = "audio/bugsSong.wav"
 
 /**
- * The intro's music, until the game starts: lighter than the game's, in its key and at its tempo,
+ * The intro's music, until the game starts, and again from the end of each round to the next: lighter than the game's, in its key and at its tempo,
  * made with ElevenLabs. Its first 8 bars play once, then 24 bars (about 34 seconds) loop, marked in
  * its `smpl` chunk like the game's.
  */
@@ -74,11 +86,11 @@ internal object GameAudio {
     @Volatile var music: BackgroundMusic? = null
 
     /**
-     * The level for sounds that keep playing — the buzzing, a power-up's sound while it works: full,
-     * or 0 when the player has turned sounds off or the round is paused under the settings or the
+     * The level for sounds that keep playing — the buzzing, a power-up's sound while it works: the
+     * sounds' slider ([Settings.soundsGain]), or 0 when the round is paused under the settings or the
      * confirm panel.
      */
-    fun effectsGain(): Float = if (Settings.soundsOn && !Game.paused) 1f else 0f
+    fun effectsGain(): Float = if (Game.paused) 0f else Settings.soundsGain()
 
     /**
      * The player turned the sounds off: every sound effect sounding right now stops at once — not only
@@ -94,6 +106,16 @@ internal object GameAudio {
     /** The intro is over: from here on, the game's music. */
     fun gameStarted() {
         music?.start()
+    }
+
+    /** A fresh round — restart or play again: the game's music from its top. */
+    fun roundRestarted() {
+        music?.restart()
+    }
+
+    /** The round is over: the intro's music, until the next one. */
+    fun betweenRounds() {
+        music?.playIntro()
     }
 
     /** The squash itself, from [position] in the insects' parent space: the moment of the hit. */
@@ -125,6 +147,26 @@ internal object GameAudio {
     /** A power-up was tapped and set off; its own sound for as long as it works follows from [PowerUpSounds]. */
     fun powerUpActivated() {
         feedback?.playActivation()
+    }
+
+    /** A mission was completed, in the middle of a round. */
+    fun missionDone() {
+        feedback?.playMissionDone()
+    }
+
+    /** A badge just won is being shown. */
+    fun badgeWon() {
+        feedback?.playBadgeWon()
+    }
+
+    /** The rank goes up, the new insignia in: Bug Master. The game-over panel then comes in without a sound. */
+    fun rankUp() {
+        feedback?.playRoundEnd(record = true)
+    }
+
+    /** Something small came in by itself: the missions, the tutorial's bubble. */
+    fun poppedIn() {
+        feedback?.playPop()
     }
 
     /** A panel button was tapped. */
@@ -161,7 +203,10 @@ internal class FeedbackSounds(context: Context) {
     private val wrong = load(context, WRONG_SOUND)
     private val sting = load(context, STING_SOUND)
     private val click = load(context, CLICK_SOUND)
+    private val pop = load(context, POP_SOUND)
     private val activation = load(context, POWER_UP_ACTIVATION_SOUND)
+    private val missionDone = load(context, MISSION_DONE_SOUND)
+    private val badgeWon = load(context, BADGE_WON_SOUND)
     private val bugMaster = load(context, BUG_MASTER_SOUND)
     private val gameOver = load(context, GAME_OVER_SOUND)
     /** The streams started, so [stopAll] can cut them short; a few at most, as the pool's own limit. */
@@ -169,7 +214,8 @@ internal class FeedbackSounds(context: Context) {
 
     /** Plays [id] and remembers its stream. */
     private fun start(id: Int, volume: Float, rate: Float) {
-        val stream = pool.play(id, volume, volume, 1, 0, rate)
+        val level = volume * Settings.soundsGain()
+        val stream = pool.play(id, level, level, 1, 0, rate)
         if (stream == 0) return
         streams.addLast(stream)
         while (streams.size > MAX_FEEDBACK_STREAMS) streams.removeFirst()
@@ -207,6 +253,21 @@ internal class FeedbackSounds(context: Context) {
         if (activation != 0) start(activation, 1f, 1f)
     }
 
+    fun playMissionDone() {
+        if (!Settings.soundsOn) return
+        if (missionDone != 0) start(missionDone, 1f, 1f)
+    }
+
+    fun playBadgeWon() {
+        if (!Settings.soundsOn) return
+        if (badgeWon != 0) start(badgeWon, 1f, 1f)
+    }
+
+    fun playPop() {
+        if (!Settings.soundsOn) return
+        if (pop != 0) start(pop, 1f, 1f)
+    }
+
     fun playClick() {
         if (!Settings.soundsOn) return
         if (click != 0) start(click, 1f, 1f)
@@ -227,33 +288,37 @@ internal class FeedbackSounds(context: Context) {
 }
 
 /**
- * The background music: [INTRO_MUSIC] on a loop through the intro, then [GAME_MUSIC] on a loop once
- * the game starts — at once, when [startNow], as when the app opens straight into a round. [start]
- * fades the intro's out over [MUSIC_FADE_MS] as the game's begins. Both plain stereo and not placed
+ * The background music: [INTRO_MUSIC] on a loop through the intro and between rounds, [GAME_MUSIC] on a
+ * loop during them. Silent until [playIntro] or [start]. Going from one to the other, the last fades
+ * out over [MUSIC_FADE_MS] as the next begins. Both plain stereo and not placed
  * in the room, at [MUSIC_VOLUME] so the game's own sounds carry over them — and lower still,
- * [MUSIC_DUCKED], while the settings or the confirm panel is up ([setDucked]). [pause] and [resume]
+ * [MUSIC_DUCKED], while the confirm panel is up ([setDucked]). [pause] and [resume]
  * follow the app going to the background and back. Main thread only; call [release] when the Stage
  * goes away.
  */
-internal class BackgroundMusic(private val context: Context, startNow: Boolean) {
-    /** Turned off by the player: the music keeps its place, silent, so it comes back where it would be. */
-    private var muted = false
-    /** Turned down under the settings or the confirm panel. */
+internal class BackgroundMusic(private val context: Context) {
+    /**
+     * The player's music slider, as a share of [MUSIC_VOLUME] ([Settings.musicGain]). At 0 the music
+     * keeps its place, silent, so it comes back where it would be.
+     */
+    private var playerLevel = Settings.musicGain()
+    /** Turned down under the confirm panel. */
     private var ducked = false
     /** The level the music is at right now, 0–1, as it steps towards [level] after [setDucked]. */
-    private var current = MUSIC_VOLUME
+    private var current = MUSIC_VOLUME * playerLevel
+    /** Each stays loaded once it has played, for the next time it is its turn. */
     private var intro: MusicLoop? = null
     private var game: MusicLoop? = null
+    /** The one sounding, and the other on its way out. */
+    private var active: MusicLoop? = null
+    private var fade: Fade? = null
     /** Whether the app is in the background, so music started now waits for [resume]. */
     private var paused = false
     private val main = Handler(Looper.getMainLooper())
 
-    init {
-        if (startNow) start() else intro = MusicLoop(context, INTRO_MUSIC, paused)
-    }
-
-    fun setMuted(muted: Boolean) {
-        this.muted = muted
+    /** The player moved the music's slider: [level] of the usual volume, at once. */
+    fun setPlayerLevel(level: Float) {
+        playerLevel = level
         main.removeCallbacks(rampStep)
         setLevel(level())
     }
@@ -266,7 +331,7 @@ internal class BackgroundMusic(private val context: Context, startNow: Boolean) 
         main.post(rampStep)
     }
 
-    private fun level(): Float = if (muted) 0f else if (ducked) MUSIC_VOLUME * MUSIC_DUCKED else MUSIC_VOLUME
+    private fun level(): Float = MUSIC_VOLUME * playerLevel * if (ducked) MUSIC_DUCKED else 1f
 
     /** One step of the ramp towards [level]; posts the next until it is there. */
     private val rampStep =
@@ -282,49 +347,79 @@ internal class BackgroundMusic(private val context: Context, startNow: Boolean) 
 
     private fun setLevel(volume: Float) {
         current = volume
-        intro?.setVolume(volume)
-        game?.setVolume(volume)
+        active?.setVolume(volume)
     }
 
-    /** The game's loop, from its top, with the intro's fading out; already started, carries on. */
+    /** The game's loop, from its top, with the intro's fading out; already sounding, carries on. */
     fun start() {
-        if (game != null) return
-        intro?.let(::fadeOut)
-        intro = null
-        game = MusicLoop(context, GAME_MUSIC, paused).also { it.setVolume(current) }
+        if (game == null || active !== game) restart()
+    }
+
+    /** The game's loop from its top, for a fresh round. */
+    fun restart() {
+        switchTo(game ?: MusicLoop(context, GAME_MUSIC, paused = true).also { game = it })
+    }
+
+    /** The intro's loop from its top, with the game's, if it was sounding, fading out. */
+    fun playIntro() {
+        switchTo(intro ?: MusicLoop(context, INTRO_MUSIC, paused = true).also { intro = it })
+    }
+
+    private fun switchTo(next: MusicLoop) {
+        // It may be on its way out still, from a moment ago.
+        if (fade?.loop === next) fade?.cancel()
+        val last = active
+        active = next
+        if (last != null && last !== next) fade = Fade(last).also { it.begin() }
+        next.setVolume(current)
+        next.rewind(paused)
     }
 
     fun pause() {
         paused = true
-        intro?.pause()
-        game?.pause()
+        fade?.finish()
+        active?.pause()
     }
 
     fun resume() {
         paused = false
-        intro?.resume()
-        game?.resume()
+        active?.resume()
     }
 
     fun release() {
         main.removeCallbacksAndMessages(null)
+        fade = null
+        active = null
         intro?.release()
         intro = null
         game?.release()
         game = null
     }
 
-    /** Turns [loop] down to silence in steps over [MUSIC_FADE_MS], then lets it go. */
-    private fun fadeOut(loop: MusicLoop) {
-        val steps = MUSIC_FADE_MS / MUSIC_FADE_STEP_MS
-        for (i in 1..steps) {
-            main.postDelayed(
-                {
-                    val left = 1f - i.toFloat() / steps
-                    if (i < steps) loop.setVolume(current * left * left) else loop.release()
-                },
-                (i * MUSIC_FADE_STEP_MS).toLong(),
-            )
+    /** Turns [loop] down to silence in steps over [MUSIC_FADE_MS], then holds it. */
+    private inner class Fade(val loop: MusicLoop) : Runnable {
+        private val steps = MUSIC_FADE_MS / MUSIC_FADE_STEP_MS
+        private var step = 0
+
+        fun begin() {
+            main.postDelayed(this, MUSIC_FADE_STEP_MS.toLong())
+        }
+
+        override fun run() {
+            if (++step >= steps) return finish()
+            val left = 1f - step.toFloat() / steps
+            loop.setVolume(current * left * left)
+            begin()
+        }
+
+        fun finish() {
+            cancel()
+            loop.pause()
+        }
+
+        fun cancel() {
+            main.removeCallbacks(this)
+            if (fade === this) fade = null
         }
     }
 }
@@ -365,6 +460,22 @@ private class MusicLoop(private val context: Context, path: String, paused: Bool
     fun setVolume(volume: Float) {
         track?.setVolume(volume)
         player?.setVolume(volume, volume)
+    }
+
+    /**
+     * Back to the top, playing on from there unless [paused]. The track stays loaded — the game's is
+     * ~16 MB, too much to read again on the main thread — and keeps its loop points.
+     */
+    fun rewind(paused: Boolean) {
+        track?.let { t ->
+            t.pause()
+            t.playbackHeadPosition = 0
+            if (!paused) t.play()
+        }
+        player?.let { p ->
+            p.seekTo(0)
+            if (!paused && !p.isPlaying) p.start()
+        }
     }
 
     fun release() {
@@ -539,15 +650,17 @@ internal class PlacedSounds(parent: Entity, sounds: List<String>, label: String,
         val (emitter, player) = pool[next[sound]]
         next[sound] = (next[sound] + 1) % pool.size
         emitter.components[TransformComponent::class.java]?.position = position
-        // Restart from the top even if this emitter is still sounding a previous play.
-        player.stop()
-        player.seekTo(0)
+        // Restart from the top even if this emitter is still sounding a previous play. Paused, never
+        // stopped: a stopped player has to prepare again before it plays, which blocks the main
+        // thread for a moment — a hitch on every squash, and a longer one on a combo.
+        player.rewind()
+        player.setVolume(Settings.soundsGain())
         player.play()
     }
 
     /** Everything these emitters are sounding stops now. */
     fun stopAll() {
-        emitters.flatten().forEach { (_, player) -> player.stop() }
+        emitters.flatten().forEach { (_, player) -> player.silence() }
     }
 
     fun release() {
@@ -611,8 +724,7 @@ internal class PowerUpSounds(parent: Entity, sounds: List<String>) {
         voice.fading = false
         voice.volume = 1f
         voice.emitter.components[TransformComponent::class.java]?.position = position
-        voice.player.stop()
-        voice.player.seekTo(0)
+        voice.player.rewind()
         voice.player.setVolume(1f)
         voice.held = false
         voice.player.play()
@@ -649,7 +761,8 @@ internal class PowerUpSounds(parent: Entity, sounds: List<String>) {
      * audio; back on, they resume where they were, at their own level.
      */
     fun applyGain() {
-        val on = GameAudio.effectsGain() > 0f
+        val gain = GameAudio.effectsGain()
+        val on = gain > 0f
         for (voice in voices) {
             if (voice.owner == null) continue
             if (!on) {
@@ -658,7 +771,7 @@ internal class PowerUpSounds(parent: Entity, sounds: List<String>) {
             } else {
                 if (voice.held) voice.player.resume()
                 voice.held = false
-                voice.player.setVolume(voice.volume)
+                voice.player.setVolume(voice.volume * gain)
             }
         }
     }
@@ -681,7 +794,7 @@ internal class PowerUpSounds(parent: Entity, sounds: List<String>) {
     }
 
     private fun free(voice: Voice) {
-        voice.player.stop()
+        voice.player.silence()
         voice.held = false
         voice.owner = null
         voice.fading = false
@@ -716,7 +829,7 @@ private const val MUSIC_VOLUME = 0.5f
 private const val MUSIC_FADE_MS = 800
 private const val MUSIC_FADE_STEP_MS = 40
 
-/** How far the music turns down under the settings or the confirm panel, as a share of [MUSIC_VOLUME], and how fast, in ms. */
+/** How far the music turns down under the confirm panel, as a share of [MUSIC_VOLUME], and how fast, in ms. */
 private const val MUSIC_DUCKED = 0.12f
 private const val MUSIC_DUCK_MS = 300
 
@@ -735,3 +848,19 @@ internal fun squashSounds(root: Entity) = PlacedSounds(root, SQUASH_SOUNDS, "Squ
 
 /** The power-up arrival sound: one at a time is enough, as power-ups come one at a time. */
 internal fun powerUpArrivalSounds(root: Entity) = PlacedSounds(root, listOf(POWER_UP_APPEAR_SOUND), "Power-up", 1)
+
+/**
+ * Back to the top, ready to [AudioPlayerController.play] again: paused if it is sounding, then
+ * sought to 0. Never [AudioPlayerController.stop] a player that will play again — the SDK plays
+ * through a `MediaPlayer`, and a stopped one cannot seek and must prepare afresh on the next play,
+ * which blocks the main thread for a moment.
+ */
+internal fun AudioPlayerController.rewind() {
+    if (isPlaying()) pause()
+    seekTo(0)
+}
+
+/** Silent until played again, kept prepared so that next play costs nothing: paused, not stopped. */
+internal fun AudioPlayerController.silence() {
+    if (isPlaying()) pause()
+}

@@ -21,7 +21,7 @@ import kotlin.random.Random
  * rather than an ECS system.
  */
 internal suspend fun runInsectSpawner(parent: Entity) {
-    // The tutorial brings its own insects in, until its swarm.
+    // The tutorial brings its own insects in, until its attack.
     Tutorial.awaitCrowd()
     gameDelay(FIRST_SPAWN_DELAY_MS)
     while (true) {

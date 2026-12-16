@@ -20,18 +20,23 @@ class LaunchActivity : SpatialLaunchActivity() {
     /**
      * Asks the user for the hands and the room's data, if not granted yet: without them the clap and
      * the power-ups get no hands, and squashed insects land only on the stand-in floor. What they
-     * allow goes to [TrackingPermissions], which the Stage starts the trackers afresh from.
+     * allow goes to [TrackingPermissions], which the Stage starts the trackers afresh from. The intro
+     * waits for the answer, so the dialogs come first and the title after them.
      */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         updateTrackingPermissions()
         val missing = TRACKING_PERMISSIONS.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        TrackingPermissions.answered = missing.isEmpty()
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), TRACKING_PERMISSIONS_REQUEST)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == TRACKING_PERMISSIONS_REQUEST) updateTrackingPermissions()
+        if (requestCode != TRACKING_PERMISSIONS_REQUEST) return
+        updateTrackingPermissions()
+        // Denied or dismissed too: the game goes on without them, rather than wait forever.
+        TrackingPermissions.answered = true
     }
 
     private fun updateTrackingPermissions() {

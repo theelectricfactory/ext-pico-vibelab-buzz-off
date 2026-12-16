@@ -1,12 +1,17 @@
 package com.pico.theelectricfactory.vibelab.content
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,64 +19,96 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.absoluteOffset
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
 import com.pico.spatial.ui.design.Icon
+import com.pico.spatial.ui.design.Slider
+import com.pico.spatial.ui.design.SliderDefaults
 import com.pico.spatial.ui.design.Text
 import com.pico.spatial.ui.foundation.haptic.controllerHapticFeedback
 import com.pico.spatial.ui.foundation.hover.spatialHoverEffect
 import com.pico.spatial.ui.foundation.layout.offset
 import com.pico.spatial.ui.foundation.layout.zOffset
 import com.pico.theelectricfactory.vibelab.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /*
  * The single place the panels' look is defined: the tokens and building blocks every panel reads.
@@ -316,6 +353,37 @@ internal fun PowerUpBubble(title: String, hint: String) {
 
 private const val POWER_UP_PROMPT_SIZE = 2f
 
+/**
+ * The bubble under the HUD's insignia: [title] and [hint] as in the [StartPrompt], with no glyph, and the
+ * tail on its top edge, near the start, pointing up at it.
+ */
+@Composable
+internal fun RankBubble(title: String, hint: String) {
+    fun px(v: Float): Dp = ppx(v * RANK_BUBBLE_SIZE)
+    val shape = RoundedCornerShape(px(48f))
+    Column {
+        Image(
+            painter = painterResource(R.drawable.bubble_tail),
+            contentDescription = null,
+            colorFilter = ColorFilter.tint(GRAPE_TOP),
+            modifier = Modifier.padding(start = px(64f)).size(px(64f), px(36f)).rotate(180f),
+        )
+        Column(
+            modifier =
+                Modifier.clip(shape)
+                    .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                    .border(px(3f), LILAC.copy(alpha = 0.45f), shape)
+                    .padding(horizontal = px(56f), vertical = px(36f)),
+            verticalArrangement = Arrangement.spacedBy(px(4f)),
+        ) {
+            ScoreNumber(title, fontSize = psp(62f * RANK_BUBBLE_SIZE), drop = px(4f), glow = px(24f), font = wordsFont())
+            Text(text = hint, style = textStyle(psp(32f * RANK_BUBBLE_SIZE), FontWeight.Medium), color = LILAC_TEXT)
+        }
+    }
+}
+
+private const val RANK_BUBBLE_SIZE = 2f
+
 /** The prompt's glyph on a round gold badge standing on a darker lip, like [SummaryButton]. */
 @Composable
 private fun PromptBadge(@DrawableRes icon: Int, size: Float) {
@@ -382,7 +450,8 @@ private val HUD_SCORE_CELL_HEIGHT = hpx(176f)
 /**
  * The HUD: play [time] with a timer glyph, the [score], [maxLives] hearts filled to [lives] — by
  * halves, since a mosquito stings for half a life — and round settings, restart and leave buttons at
- * the end, each named by its label for accessibility.
+ * the end. The player's [rank] hangs off the start, bigger than the pill; tapping it opens their card, and it
+ * beats while [rankBeats]. Each is named by its label for accessibility.
  * `Hud.kt` gives it its numbers, its actions and its motion.
  */
 @Composable
@@ -392,62 +461,70 @@ internal fun HudBar(
     score: String,
     time: String,
     scoreLabel: String,
+    rank: Rank,
+    rankLabel: String,
+    rankBeats: Boolean,
     settingsLabel: String,
     restartLabel: String,
     leaveLabel: String,
+    onRank: () -> Unit,
     onSettings: () -> Unit,
     onRestart: () -> Unit,
     onLeave: () -> Unit,
 ) {
     val shape = RoundedCornerShape(50)
     val lastLife = lives in 0.01f..1f
-    Row(
-        modifier =
-            Modifier.clip(shape)
-                .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
-                .border(
-                    width = if (lastLife) hpx(5f) else hpx(4f),
-                    color = if (lastLife) DANGER_RED.copy(alpha = 0.9f) else LILAC.copy(alpha = 0.55f),
-                    shape = shape,
-                )
-                .padding(hpx(20f)),
-        horizontalArrangement = Arrangement.spacedBy(hpx(24f)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // As much room before the timer as after the last heart, so the pill's two ends match.
-        HudCell(contentPadding = hpx(64f), endPadding = hpx(40f), fill = null) {
-            Icon(
-                painter = painterResource(R.drawable.ic_timer),
-                contentDescription = null,
-                tint = Color.Unspecified,
-                modifier = Modifier.size(hpx(52f)),
-            )
-            Text(text = time, style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = hsp(64f)), color = Color.White)
-        }
-        HudDivider()
-        HudCell(
-            contentPadding = hpx(44f),
-            fill = 0.04f,
-            edge = Brush.linearGradient(listOf(SCORE_SUN, HUD_SCORE_ROSE)),
-            edgeWidth = hpx(5f),
-            height = HUD_SCORE_CELL_HEIGHT,
+    Box(modifier = Modifier.padding(HUD_SHIELD * SIGN_ROOM)) {
+        Row(
+            modifier =
+                // The pill comes out from behind the shield's middle, which hides its end.
+                Modifier.padding(start = HUD_SHIELD * (INSIGNIA_WIDTH / 2f), top = HUD_SHIELD * INSIGNIA_MIDDLE - HUD_HEIGHT / 2)
+                    .height(HUD_HEIGHT)
+                    .clip(shape)
+                    .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                    .border(
+                        width = if (lastLife) hpx(5f) else hpx(4f),
+                        color = if (lastLife) DANGER_RED.copy(alpha = 0.9f) else LILAC.copy(alpha = 0.55f),
+                        shape = shape,
+                    )
+                    .padding(start = wingReach(rank, HUD_SHIELD), end = hpx(20f)),
+            horizontalArrangement = Arrangement.spacedBy(hpx(24f)),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(text = scoreLabel, style = textStyle(hsp(26f), FontWeight.SemiBold, hsp(3.12f)), color = LILAC_TEXT)
-                HudScoreNumber(score)
+            HudCell(contentPadding = hpx(28f), endPadding = hpx(40f), fill = null) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_timer),
+                    contentDescription = null,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(hpx(52f)),
+                )
+                SteadyNumber(time, fontSize = hsp(64f), color = Color.White)
+            }
+            HudDivider()
+            HudCell(
+                contentPadding = hpx(44f),
+                fill = 0.04f,
+                edge = Brush.linearGradient(listOf(SCORE_SUN, HUD_SCORE_ROSE)),
+                edgeWidth = hpx(5f),
+                height = HUD_SCORE_CELL_HEIGHT,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(text = scoreLabel, style = textStyle(hsp(26f), FontWeight.SemiBold, hsp(3.12f)), color = LILAC_TEXT)
+                    HudScoreNumber(score)
+                }
+            }
+            HudDivider()
+            HudCell(contentPadding = hpx(36f), fill = null, spacing = hpx(16f)) {
+                for (i in 0 until maxLives) Heart(fill = (lives - i).coerceIn(0f, 1f))
+            }
+            HudDivider()
+            HudCell(contentPadding = hpx(24f), endPadding = hpx(36f), fill = null, spacing = HUD_BUTTON_SPACING) {
+                HudIconButton(R.drawable.ic_settings, contentDescription = settingsLabel, onClick = onSettings)
+                HudIconButton(R.drawable.ic_replay, contentDescription = restartLabel, onClick = onRestart)
+                HudIconButton(R.drawable.ic_leave, contentDescription = leaveLabel, onClick = onLeave)
             }
         }
-        HudDivider()
-        HudCell(contentPadding = hpx(36f), fill = null, spacing = hpx(16f)) {
-            for (i in 0 until maxLives) Heart(fill = (lives - i).coerceIn(0f, 1f))
-        }
-        HudDivider()
-        // Room after the buttons to roughly match the room before the timer, so the pill's two ends match.
-        HudCell(contentPadding = hpx(24f), endPadding = hpx(56f), fill = null, spacing = HUD_BUTTON_SPACING) {
-            HudIconButton(R.drawable.ic_settings, contentDescription = settingsLabel, onClick = onSettings)
-            HudIconButton(R.drawable.ic_replay, contentDescription = restartLabel, onClick = onRestart)
-            HudIconButton(R.drawable.ic_leave, contentDescription = leaveLabel, onClick = onLeave)
-        }
+        RankSign(rank, HUD_SHIELD, contentDescription = rankLabel, beats = rankBeats, onClick = onRank)
     }
 }
 
@@ -482,6 +559,10 @@ private fun HudIconButton(@DrawableRes icon: Int, contentDescription: String, on
         )
     }
 }
+
+/** The pill's height, and the shield's at its start: taller, so it covers the pill from over its top to under its bottom. */
+private val HUD_HEIGHT = hpx(216f)
+private val HUD_SHIELD = hpx(310f)
 
 /** The HUD buttons' size, their glyph's, and the gap between them: big enough to aim at with a ray or a glance. */
 private val HUD_BUTTON_SIZE = hpx(124f)
@@ -536,6 +617,27 @@ private fun HudScoreNumber(value: String) {
         BasicText(text = HUD_SCORE_WIDEST, style = style, modifier = Modifier.alpha(0f).padding(top = hpx(8f)))
         BasicText(text = value, style = style.copy(color = HUD_SCORE_DROP), modifier = Modifier.padding(top = hpx(8f)))
         BasicText(text = value, style = style.copy(brush = Brush.verticalGradient(listOf(HUD_SCORE_TOP, HUD_SCORE_BOTTOM))))
+    }
+}
+
+/**
+ * A number that changes as the player looks at it — a clock, a count — with every digit as wide as the
+ * widest one, so what is around it stays still: in [DISPLAY_FONT] a 1 is much narrower than an 8.
+ */
+@Composable
+private fun SteadyNumber(value: String, fontSize: TextUnit, color: Color) {
+    val style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = fontSize)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val digit = remember(measurer, density, fontSize) {
+        with(density) { ('0'..'9').maxOf { measurer.measure(it.toString(), style, density = density).size.width }.toDp() }
+    }
+    Row(modifier = Modifier.clearAndSetSemantics { contentDescription = value }) {
+        for (char in value) {
+            Box(modifier = if (char.isDigit()) Modifier.width(digit) else Modifier, contentAlignment = Alignment.Center) {
+                Text(text = char.toString(), style = style, color = color, maxLines = 1, softWrap = false)
+            }
+        }
     }
 }
 
@@ -665,6 +767,291 @@ private val HEART_LOSS_LIFT = 48.dp
 private val HEART_LOSS_RISE = hpx(60f)
 
 // ---------------------------------------------------------------------------------------------
+// Missions over the HUD
+// ---------------------------------------------------------------------------------------------
+
+/*
+ * The round's missions, standing on the HUD and drawn in its px: a [MissionList] to read, then a row of
+ * [MissionChips]. Both inside a [MissionBoardRoom] that never changes size, so a chip can grow without
+ * the panel being laid out anew at every step, with the HUD's pill right under it.
+ */
+
+/** A mission's picture: its [art], with a small [tag] on it — or, with no art, the tag alone and big: "x3". */
+internal class MissionIcon(@DrawableRes val art: Int?, val tag: String? = null)
+
+/**
+ * The room the missions are drawn in: they stand on its lower edge, centred on the HUD's pill — not on the
+ * whole HUD, whose start is the rank's shield.
+ */
+@Composable
+internal fun MissionBoardRoom(content: @Composable () -> Unit) {
+    val shift = HUD_SHIELD * (INSIGNIA_WIDTH / 2f)
+    Box(modifier = Modifier.size(hpx(1560f) + shift, hpx(500f)).padding(start = shift), contentAlignment = Alignment.BottomCenter) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(hpx(26f))) { content() }
+    }
+}
+
+/** The missions written out, one under the other, under a small caps [title]. Only to be read: not tappable. */
+@Composable
+internal fun MissionList(title: String, rows: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(hpx(48f))
+    Column(
+        modifier =
+            Modifier.width(hpx(1080f))
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                .border(hpx(4f), LILAC.copy(alpha = 0.55f), shape)
+                .padding(start = hpx(44f), end = hpx(44f), top = hpx(30f), bottom = hpx(34f)),
+        verticalArrangement = Arrangement.spacedBy(hpx(20f)),
+    ) {
+        Text(text = title, style = textStyle(hsp(30f), FontWeight.SemiBold, hsp(3.12f)), color = LILAC)
+        rows()
+    }
+}
+
+/** A mission in the [MissionList]: its [icon], its [text], and at the end its [count] — and a tick once [done], which pops it. */
+@Composable
+internal fun MissionRow(icon: MissionIcon, text: String, count: String, progress: Float, done: Boolean) {
+    val pop = remember { Animatable(1f) }
+    var was by remember { mutableStateOf(done) }
+    LaunchedEffect(done) {
+        val before = was
+        was = done
+        if (done && !before) {
+            pop.animateTo(ROW_POP_SCALE, tween(ROW_POP_MS))
+            pop.animateTo(1f, spring(dampingRatio = 0.4f, stiffness = 300f))
+        }
+    }
+    Row(
+        modifier =
+            Modifier.graphicsLayer {
+                scaleX = pop.value
+                scaleY = pop.value
+            },
+        horizontalArrangement = Arrangement.spacedBy(hpx(26f)), verticalAlignment = Alignment.CenterVertically) {
+        MissionPicture(icon, hpx(84f))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(hpx(12f))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(hpx(20f)), verticalAlignment = Alignment.CenterVertically) {
+                Text(text = text, style = textStyle(hsp(40f), FontWeight.SemiBold), color = Color.White, modifier = Modifier.weight(1f))
+                MissionCount(count, done)
+            }
+            Box(modifier = Modifier.fillMaxWidth().height(hpx(10f)).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))) {
+                Box(
+                    modifier =
+                        Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(if (done) SolidColor(GO_LIME) else Brush.horizontalGradient(listOf(SCORE_SUN, SCORE_FLAME)))
+                )
+            }
+        }
+    }
+}
+
+/** How much a mission's row grows as it is ticked, and how fast. */
+private const val ROW_POP_SCALE = 1.06f
+private const val ROW_POP_MS = 120
+
+/** Makes a mission's chip tappable: the hover and press glow follow its rounded corners. */
+@Composable
+private fun Modifier.missionTap(onTap: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    return spatialHoverEffect()
+        .clickable(
+            interactionSource = interactionSource,
+            indication = LocalIndication.current,
+            role = Role.Button,
+            onClick = { GameAudio.uiClick(); onTap() },
+        )
+        .controllerHapticFeedback(interactionSource = interactionSource)
+}
+
+/**
+ * A pill over the [MissionChips], in the score gradient, with something to do about them: [text]. It springs
+ * in, and follows the [SummaryButton]'s recipe in the HUD's px.
+ */
+@Composable
+internal fun MissionsEndButton(text: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val size = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { size.animateTo(1f, spring(CHIP_BOUNCE, CHIP_STIFFNESS)) }
+    Box(
+        modifier =
+            Modifier.graphicsLayer {
+                    scaleX = size.value
+                    scaleY = size.value
+                }
+                .height(hpx(112f))
+                .clip(RoundedCornerShape(50))
+                .background(Brush.verticalGradient(listOf(SCORE_SUN, SCORE_FLAME)))
+                .spatialHoverEffect()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = { GameAudio.uiClick(); onClick() },
+                )
+                .controllerHapticFeedback(interactionSource = interactionSource)
+                .padding(horizontal = hpx(52f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = text, style = textStyle(hsp(44f), FontWeight.Bold), color = BUTTON_INK, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The [MissionChip]s, side by side. */
+@Composable
+internal fun MissionChips(content: @Composable RowScope.() -> Unit) {
+    Row(
+        // Room under them for their hop and their growing.
+        modifier = Modifier.padding(bottom = hpx(14f)),
+        horizontalArrangement = Arrangement.spacedBy(hpx(24f)),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/**
+ * A mission as a small pill: its [icon] and its [count], filled from the start as [amount] nears [goal];
+ * once [done], lime with a tick in the count's place. While [open] it grows and says its [text]. It
+ * [hops] with every step forward, and shakes when it loses what it had. Tapped, [onTap].
+ */
+@Composable
+internal fun MissionChip(
+    icon: MissionIcon,
+    text: String,
+    count: String,
+    amount: Int,
+    goal: Int,
+    done: Boolean,
+    open: Boolean,
+    hops: Boolean,
+    onTap: () -> Unit,
+) {
+    val shape = RoundedCornerShape(50)
+    val opening by animateFloatAsState(if (open) 1f else 0f, spring(CHIP_BOUNCE, CHIP_STIFFNESS), label = "chip")
+    val filled by animateFloatAsState((amount / goal.toFloat()).coerceIn(0f, 1f), tween(CHIP_FILL_MS), label = "fill")
+    val hop = remember { Animatable(0f) }
+    val shake = remember { Animatable(0f) }
+    var last by remember { mutableIntStateOf(amount) }
+    LaunchedEffect(amount) {
+        val before = last
+        last = amount
+        if (amount > before && hops) {
+            hop.snapTo(0f)
+            hop.animateTo(1f, tween(CHIP_HOP_MS, easing = LinearEasing))
+            hop.snapTo(0f)
+        } else if (amount < before) {
+            shake.snapTo(1f)
+            shake.animateTo(0f, tween(CHIP_SHAKE_MS, easing = LinearEasing))
+        }
+    }
+    val edge = if (done) GO_LIME else LILAC.copy(alpha = 0.55f)
+    Row(
+        modifier =
+            // As it grows, its neighbours move out of the way.
+            Modifier.padding(horizontal = CHIP_ELBOW * opening.coerceIn(0f, 1f))
+                .graphicsLayer {
+                    val up = sin(hop.value * PI.toFloat())
+                    val grown = 1f + CHIP_GROWTH * opening + CHIP_HOP_GROWTH * up
+                    scaleX = grown
+                    scaleY = grown
+                    translationY = -CHIP_HOP.toPx() * up
+                    translationX = CHIP_SHAKE.toPx() * shake.value * sin(shake.value * CHIP_SHAKES * 2f * PI.toFloat())
+                }
+                .height(hpx(104f))
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                .drawBehind {
+                    drawRect(
+                        if (done) GO_LIME.copy(alpha = 0.22f) else SCORE_FLAME.copy(alpha = 0.38f),
+                        size = Size(size.width * filled, size.height),
+                    )
+                }
+                .border(hpx(4f), edge, shape)
+                .missionTap(onTap)
+                .padding(start = hpx(22f), end = hpx(36f)),
+        horizontalArrangement = Arrangement.spacedBy(hpx(16f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MissionPicture(icon, hpx(76f))
+        Text(
+            text = text,
+            style = textStyle(hsp(36f), FontWeight.SemiBold),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.unfold { opening },
+        )
+        if (done) {
+            Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = GO_LIME, modifier = Modifier.size(hpx(50f)))
+        } else {
+            MissionCount(count, done = false)
+        }
+    }
+}
+
+/** As wide as [share] of what it holds, from nothing at 0, and clipped to it. */
+private fun Modifier.unfold(share: () -> Float): Modifier =
+    clipToBounds().layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
+        layout((placeable.width * share().coerceIn(0f, 1f)).roundToInt(), placeable.height) { placeable.place(0, 0) }
+    }
+
+@Composable
+private fun MissionCount(count: String, done: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(hpx(12f)), verticalAlignment = Alignment.CenterVertically) {
+        SteadyNumber(count, fontSize = hsp(40f), color = if (done) GO_LIME else Color.White)
+        if (done) Icon(painterResource(R.drawable.ic_check), contentDescription = null, tint = GO_LIME, modifier = Modifier.size(hpx(40f)))
+    }
+}
+
+/** A mission's [icon], [size] across. */
+@Composable
+private fun MissionPicture(icon: MissionIcon, size: Dp) {
+    val unit = with(LocalDensity.current) { size.toSp() }
+    Box(modifier = Modifier.height(size).widthIn(min = size), contentAlignment = Alignment.Center) {
+        if (icon.art == null) {
+            Text(
+                text = icon.tag.orEmpty(),
+                style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = unit * 0.66f),
+                color = SCORE_SUN,
+                maxLines = 1,
+                softWrap = false,
+            )
+            return@Box
+        }
+        Image(painterResource(icon.art), contentDescription = null, modifier = Modifier.size(size))
+        if (icon.tag != null) {
+            Box(
+                modifier = Modifier.align(Alignment.BottomEnd).size(size * 0.46f).clip(CircleShape).background(SCORE_SUN),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = icon.tag,
+                    style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = unit * 0.34f, lineHeight = unit * 0.4f),
+                    color = BUTTON_INK,
+                )
+            }
+        }
+    }
+}
+
+/** How a chip opens: how springy, and how much bigger it is while open. */
+private const val CHIP_BOUNCE = 0.55f
+private const val CHIP_STIFFNESS = 260f
+private const val CHIP_GROWTH = 0.12f
+private val CHIP_ELBOW = hpx(36f)
+private const val CHIP_FILL_MS = 300
+/** Its hop with each step forward, and its shake when it goes back. */
+private const val CHIP_HOP_MS = 320
+private val CHIP_HOP = hpx(22f)
+private const val CHIP_HOP_GROWTH = 0.1f
+private const val CHIP_SHAKE_MS = 420
+private val CHIP_SHAKE = hpx(16f)
+private const val CHIP_SHAKES = 4f
+
+// ---------------------------------------------------------------------------------------------
 // Summary panel (game over)
 // ---------------------------------------------------------------------------------------------
 
@@ -682,6 +1069,22 @@ private val HEART_LOSS_RISE = hpx(60f)
  * drawn smaller to look the same size. Change this one number to grow or shrink the whole panel.
  */
 private const val SUMMARY_SCALE = 0.6f
+
+/**
+ * The game-over, confirm and settings panels' size, as a share of the size they are drawn at: a
+ * quarter smaller. The HUD, the bubbles and the intro's settings gear keep their own size.
+ */
+internal const val PANEL_SIZE = 0.75f
+
+/**
+ * How much smaller than its sizes say the player card is drawn. A panel that wraps its content gets
+ * 1280 × 720 dp at most, and past that what is left over is squeezed — the button first. The card needs
+ * 1397 × 858 dp, so it is drawn smaller and [CARD_SIZE] makes up for it.
+ */
+private const val CARD_DRAWN = 0.8f
+
+/** The player card's: smaller, since it is nearly twice as wide and must fit in view. */
+internal const val CARD_SIZE = 0.66f / CARD_DRAWN
 
 private fun fpx(px: Float): Dp = (px * SUMMARY_SCALE).dp
 private fun fsp(px: Float): TextUnit = (px * SUMMARY_SCALE).sp
@@ -738,40 +1141,79 @@ internal fun textFont(language: AppLanguage = Settings.language): FontFamily =
 /**
  * The summary's surface: the grape gradient with a lilac edge, its content in a centred column, and
  * — when given — a [corner] control in its top end corner, out of the column's way: the game-over
- * panel's settings gear, which in the button row squeezed the buttons' labels onto two lines.
+ * panel's settings gear, which in the button row squeezed the buttons' labels onto two lines. A [crest], when given, stands across
+ * the middle of its top edge, with the [SummaryBugs] at its sides.
  */
 @Composable
-internal fun SummaryPanel(corner: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(fpx(64f))
-    Box(
-        modifier =
-            Modifier.width(fpx(960f))
-                .clip(shape)
-                .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
-                .border(fpx(3f), LILAC.copy(alpha = 0.45f), shape)
-    ) {
-        Column(
-            modifier =
-                Modifier.fillMaxWidth().padding(start = fpx(64f), end = fpx(64f), top = fpx(56f), bottom = fpx(64f)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(fpx(40f)),
-            content = content,
-        )
-        if (corner != null) Box(modifier = Modifier.align(Alignment.TopEnd).padding(fpx(32f))) { corner() }
+internal fun SummaryPanel(
+    corner: (@Composable () -> Unit)? = null,
+    crest: (@Composable () -> Unit)? = null,
+    drawn: Float = 1f,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * drawn, density.fontScale)) {
+        SummarySurface(corner, crest, content)
     }
 }
 
-/** The three species side by side and overlapping, fly and wasp tilted outward. */
+/** The game-over panel would not fit the 720 dp a panel can be tall: it is drawn smaller, and [GAME_OVER_SIZE] makes up for it. */
+internal const val GAME_OVER_DRAWN = 0.8f
+internal const val GAME_OVER_SIZE = PANEL_SIZE / GAME_OVER_DRAWN
+
 @Composable
-internal fun SummaryBugs() {
+private fun SummarySurface(
+    corner: (@Composable () -> Unit)?,
+    crest: (@Composable () -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Box(contentAlignment = Alignment.TopCenter) {
+        PanelSurface(
+            width = fpx(960f),
+            modifier = if (crest != null) Modifier.padding(top = CREST_SHIELD * INSIGNIA_MIDDLE - CREST_DOWN) else Modifier,
+        ) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth().padding(start = fpx(64f), end = fpx(64f), top = fpx(56f), bottom = fpx(64f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(fpx(40f)),
+                content = content,
+            )
+            if (corner != null) Box(modifier = Modifier.align(Alignment.TopEnd).padding(fpx(32f))) { corner() }
+        }
+        crest?.invoke()
+    }
+}
+
+/** A [SummaryPanel]'s crest: its shield's height, and how far below the panel's top edge its middle is. */
+internal val CREST_SHIELD = fpx(250f)
+private val CREST_DOWN = fpx(76f)
+
+/** The grape gradient with a lilac edge every big panel is drawn on, [width] wide. */
+@Composable
+private fun PanelSurface(width: Dp, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val shape = RoundedCornerShape(fpx(64f))
+    Box(
+        modifier =
+            modifier
+                .width(width)
+                .clip(shape)
+                .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                .border(fpx(3f), LILAC.copy(alpha = 0.45f), shape),
+        content = content,
+    )
+}
+
+/** A mosquito and a wasp, tilted outward, at the sides of the panel's crest: as close as the [rank]'s insignia lets them. */
+@Composable
+internal fun SummaryBugs(rank: Rank) {
     Row(
         modifier = Modifier.offset(z = SUMMARY_LAYER_Z),
-        horizontalArrangement = Arrangement.spacedBy(fpx(-24f)),
+        horizontalArrangement = Arrangement.spacedBy(CREST_SHIELD * rank.plate.girth),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BugArt(R.drawable.art_bug_fly, fpx(110f), tilt = -10f)
-        BugArt(R.drawable.art_bug_mosquito, fpx(130f), tilt = 0f)
-        BugArt(R.drawable.art_bug_wasp, fpx(110f), tilt = 10f)
+        BugArt(R.drawable.art_bug_mosquito, fpx(146f), tilt = -10f)
+        BugArt(R.drawable.art_bug_wasp, fpx(130f), tilt = 10f)
     }
 }
 
@@ -841,6 +1283,34 @@ internal fun SummaryStats(content: @Composable RowScope.() -> Unit) {
         verticalAlignment = Alignment.Bottom,
         content = content,
     )
+}
+
+/** The three missions' progress in a line, each a [SummaryMission]. */
+@Composable
+internal fun SummaryMissions(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().offset(z = SUMMARY_LAYER_Z),
+        horizontalArrangement = Arrangement.spacedBy(fpx(20f)),
+        content = content,
+    )
+}
+
+/** A mission in little: its [icon] and its [count], and a tick once [done]. */
+@Composable
+internal fun RowScope.SummaryMission(icon: MissionIcon, count: String, done: Boolean) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier =
+            Modifier.weight(1f)
+                .height(fpx(84f))
+                .background(Color.White.copy(alpha = 0.06f), shape)
+                .border(fpx(3f), if (done) GO_LIME.copy(alpha = 0.8f) else Color.White.copy(alpha = 0.1f), shape),
+        horizontalArrangement = Arrangement.spacedBy(fpx(14f), Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MissionPicture(icon, fpx(60f))
+        MissionCount(count, done)
+    }
 }
 
 /** What a [SummaryStat] stands out as. */
@@ -1084,7 +1554,7 @@ internal fun SummaryIconButton(@DrawableRes icon: Int, contentDescription: Strin
 /**
  * A button floating on its own in the room — the gear by the intro's title: the summary's grape
  * surface as a disc with a lilac edge and a lilac [icon]. Drawn [FLOATING_BUTTON_SCALE] times the
- * summary's scale, since it hangs about twice as far away.
+ * summary's scale: a small, discreet gear beside the title, though it hangs about twice as far away.
  */
 @Composable
 internal fun FloatingIconButton(@DrawableRes icon: Int, contentDescription: String, onClick: () -> Unit) {
@@ -1115,7 +1585,8 @@ internal fun FloatingIconButton(@DrawableRes icon: Int, contentDescription: Stri
     }
 }
 
-private const val FLOATING_BUTTON_SCALE = 2.2f
+/** The floating gear's size, as a share of the summary's scale: small, so it stays discreet by the title. */
+private const val FLOATING_BUTTON_SCALE = 1.0f
 
 /** The settings' rows, stacked across the panel's width. */
 @Composable
@@ -1151,6 +1622,42 @@ internal fun SettingsRow(label: String, control: @Composable () -> Unit) {
             modifier = Modifier.offset(z = SUMMARY_INNER_Z),
         )
         Box(modifier = Modifier.offset(z = SUMMARY_INNER_Z)) { control() }
+    }
+}
+
+/**
+ * A setting that is something to do, not to choose: a faint pill with [text], as tall as a [SettingsChoice],
+ * its edge a touch brighter for it to read as a button.
+ */
+@Composable
+internal fun SettingsButton(text: String, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier =
+            Modifier.height(fpx(100f))
+                .clip(shape)
+                .background(Color.White.copy(alpha = 0.08f))
+                .border(fpx(3f), LILAC.copy(alpha = 0.6f), shape)
+                .spatialHoverEffect()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = { GameAudio.uiClick(); onClick() },
+                )
+                .controllerHapticFeedback(interactionSource = interactionSource)
+                .padding(horizontal = fpx(48f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = summaryLabel(34f, FontWeight.Bold),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.offset(z = SUMMARY_INNER_Z),
+        )
     }
 }
 
@@ -1249,3 +1756,920 @@ internal fun SettingsSwitch(on: Boolean, label: String, onToggle: (Boolean) -> U
 }
 
 private const val SWITCH_SLIDE_MS = 160
+
+/**
+ * A 0–1 slider — SpatialUI's, in the switch's colours: lime up to the white thumb, faint beyond it.
+ * [onChange] follows the drag; [onDone], if given, runs once it is let go. Named [label] for
+ * accessibility.
+ */
+@Composable
+internal fun SettingsSlider(value: Float, label: String, onChange: (Float) -> Unit, onDone: (() -> Unit)? = null) {
+    Slider(
+        value = value,
+        onValueChange = onChange,
+        onValueChangeFinished = onDone,
+        modifier = Modifier.width(fpx(540f)).semantics { contentDescription = label },
+        sliderSpec =
+            SliderDefaults.sliderSpec(
+                thumbAreaSize = fpx(76f),
+                thumbSize = fpx(52f),
+                thumbPressedSize = fpx(56f),
+                thumbHoverSize = fpx(56f),
+                trackHeight = fpx(76f),
+            ),
+        colors =
+            SliderDefaults.sliderColors(
+                thumbColor = Color.White,
+                trackColor = Color.White.copy(alpha = 0.14f),
+                progressColor = GO_LIME,
+                segmentDotColor = Color.Transparent,
+            ),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Player progress: the rank's insignia, the badges and the player card
+// ---------------------------------------------------------------------------------------------
+
+/*
+ * The insignia and the medals are put together from vectors in `res/drawable` — a plate and its
+ * chevrons, a frame and its picture — so that each can be redrawn on its own, under the same name.
+ * Their placing is in the vectors' own units, scaled to the size asked for.
+ */
+
+/**
+ * An insignia's drawing: its [plate], its [girth] at the shield's lower half — under the upper wings —
+ * in heights of the shield, where the shield on it starts and ends, how far its wings
+ * [reach] from the middle — both in the drawing's own units — and, but for the last one, the [chevron]
+ * stacked on it, one to three, all about [middle]: each [chevronWidth] wide and [gap] below the last.
+ */
+private enum class RankPlate(
+    @DrawableRes val plate: Int,
+    val shieldTop: Float,
+    val shieldBottom: Float,
+    val reach: Float,
+    val girth: Float,
+    @DrawableRes val chevron: Int? = null,
+    val chevronWidth: Float = 0f,
+    val gap: Float = 0f,
+    val middle: Float = 0f,
+) {
+    BRONZE(R.drawable.rank_plate_bronze, 58f, 153f, 68f, 1.1f, R.drawable.rank_chevron_bronze, 38f, 15f, 103f),
+    SILVER(R.drawable.rank_plate_silver, 46f, 165f, 90f, 1.25f, R.drawable.rank_chevron_silver, 52f, 19f, 104f),
+    GOLD(R.drawable.rank_plate_gold, 44f, 179f, 110f, 1.6f, R.drawable.rank_chevron_gold, 60f, 21f, 110f),
+    CRYSTAL(R.drawable.rank_plate_crystal, 44f, 171f, 118f, 1.55f);
+
+    val shieldHeight: Float
+        get() = shieldBottom - shieldTop
+}
+
+private val Rank.plate: RankPlate
+    get() = RankPlate.entries[ordinal / RANKS_PER_METAL]
+
+private const val RANKS_PER_METAL = 3
+/** Three chevrons are drawn a little smaller, to fit the plate. */
+private const val THREE_CHEVRONS_SCALE = 0.86f
+private const val PLATE_WIDTH = 240f
+private const val PLATE_HEIGHT = 186f
+/** A chevron's height, as a share of its width. */
+private const val CHEVRON_SHAPE = 26f / 48f
+
+/**
+ * The room an insignia takes, in heights of its shield — the same for every rank, with the widest
+ * wings and the longest antennae in mind — and where in it the shield's middle is, down from the top.
+ */
+private const val INSIGNIA_WIDTH = 1.9f
+private const val INSIGNIA_HEIGHT = 1.42f
+private const val INSIGNIA_MIDDLE = 0.79f
+
+/** How far the [rank]'s wings reach from the middle of a [shield] that tall. */
+private fun wingReach(rank: Rank, shield: Dp): Dp = shield * (rank.plate.reach / rank.plate.shieldHeight)
+
+/**
+ * The [rank]'s insignia, its [shield] that tall: bronze, silver and gold for three ranks each, with one
+ * to three chevrons, and the crystal one for the last. Sized by the shield because the drawings fill
+ * their plates differently: so every rank's shield covers the same, and sits at the same spot — across
+ * the middle, and [INSIGNIA_MIDDLE] down. Decorative: whatever holds it names the rank.
+ */
+@Composable
+internal fun RankInsignia(rank: Rank, shield: Dp, modifier: Modifier = Modifier) {
+    val plate = rank.plate
+    val unit = shield / plate.shieldHeight
+    val shieldMiddle = (plate.shieldTop + plate.shieldBottom) / 2f
+    Box(modifier = modifier.size(shield * INSIGNIA_WIDTH, shield * INSIGNIA_HEIGHT)) {
+        Box(
+            modifier =
+                Modifier.absoluteOffset(
+                        x = shield * (INSIGNIA_WIDTH / 2f) - unit * (PLATE_WIDTH / 2f),
+                        y = shield * INSIGNIA_MIDDLE - unit * shieldMiddle,
+                    )
+                    // The drawing's empty margins may stick out of the room: they must not shrink it.
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
+                    .size(unit * PLATE_WIDTH, unit * PLATE_HEIGHT)
+        ) {
+            Image(painterResource(plate.plate), null, Modifier.matchParentSize())
+            val chevron = plate.chevron ?: return@Box
+            val count = rank.ordinal % RANKS_PER_METAL + 1
+            val scale = if (count == RANKS_PER_METAL) THREE_CHEVRONS_SCALE else 1f
+            val chevronWidth = plate.chevronWidth * scale
+            val gap = plate.gap * scale
+            val height = chevronWidth * CHEVRON_SHAPE
+            val top = plate.middle - height / 2f - gap * (count - 1) / 2f
+            for (i in 0 until count) {
+                Image(
+                    painterResource(chevron),
+                    null,
+                    Modifier.padding(start = unit * ((PLATE_WIDTH - chevronWidth) / 2f), top = unit * (top + gap * i))
+                        .size(unit * chevronWidth, unit * height),
+                )
+            }
+        }
+    }
+}
+
+/** A medal's frame, and how far its inside reaches from its middle. */
+private enum class MedalFrame(@DrawableRes val frame: Int, val inside: Float) {
+    BRONZE(R.drawable.badge_frame_bronze, 47f),
+    SILVER(R.drawable.badge_frame_silver, 54f),
+    GOLD(R.drawable.badge_frame_gold, 56f),
+    SPECIAL(R.drawable.badge_frame_special, 58f),
+    EPIC(R.drawable.badge_frame_epic, 52f),
+}
+
+/** A badge's picture, and its size as a share of the inside of its medal. */
+private class MedalArt(@DrawableRes val art: Int, val scale: Float = 1.72f)
+
+private val Badge.medalArt: MedalArt
+    get() =
+        when (this) {
+            Badge.FLY_SWATTER -> MedalArt(R.drawable.art_bug_fly, 1.75f)
+            Badge.MOSQUITO_HUNTER -> MedalArt(R.drawable.art_bug_mosquito, 1.93f)
+            Badge.WASP_SLAYER -> MedalArt(R.drawable.art_bug_wasp, 1.75f)
+            Badge.CANT_TOUCH_ME -> MedalArt(R.drawable.art_badge_dodge)
+            Badge.GADGET_COLLECTOR -> MedalArt(R.drawable.art_badge_spray)
+            Badge.GARDEN_FRIEND -> MedalArt(R.drawable.art_badge_butterfly)
+            Badge.RECORD_BREAKER -> MedalArt(R.drawable.art_badge_trophy)
+            Badge.CLIMBER -> MedalArt(R.drawable.art_badge_climber)
+            Badge.FIRST_CLAP -> MedalArt(R.drawable.art_badge_clap)
+            Badge.TAKE_OUT_THE_TRASH -> MedalArt(R.drawable.art_badge_trash)
+            Badge.FULL_SET -> MedalArt(R.drawable.art_badge_full_set)
+            Badge.FLOWER_CRASHER -> MedalArt(R.drawable.art_badge_flower)
+            Badge.FULL_TOOLBOX -> MedalArt(R.drawable.art_badge_toolbox)
+            Badge.RAINBOW -> MedalArt(R.drawable.art_badge_rainbow)
+            Badge.BULLET_TIME -> MedalArt(R.drawable.art_badge_bullet)
+            Badge.PURIST -> MedalArt(R.drawable.art_badge_no_spray)
+            Badge.SLIPPERY -> MedalArt(R.drawable.art_badge_slippery)
+            Badge.MARATHON -> MedalArt(R.drawable.art_badge_marathon)
+            Badge.COMEBACK -> MedalArt(R.drawable.art_badge_comeback)
+            Badge.FULL_HOUSE -> MedalArt(R.drawable.art_badge_full_house)
+            Badge.HANGING_BY_A_THREAD -> MedalArt(R.drawable.art_badge_thread)
+            Badge.COLLATERAL_DAMAGE -> MedalArt(R.drawable.art_badge_collateral)
+            Badge.PEACE_AND_LOVE -> MedalArt(R.drawable.art_badge_peace)
+            Badge.PERFECT_ZERO -> MedalArt(R.drawable.art_badge_scales)
+        }
+
+private const val MEDAL_WIDTH = 200f
+private const val MEDAL_HEIGHT = 212f
+private const val MEDAL_MIDDLE_X = 100f
+private const val MEDAL_MIDDLE_Y = 105f
+
+/** A medal not won yet: everything in shades of the panel's grape, the detail still there. */
+private val MEDAL_LOCKED =
+    ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                0.10f, 0.20f, 0.04f, 0f, 0.24f * 255f,
+                0.10f, 0.20f, 0.04f, 0f, 0.18f * 255f,
+                0.11f, 0.22f, 0.05f, 0f, 0.45f * 255f,
+                0f, 0f, 0f, 1f, 0f,
+            )
+        )
+    )
+
+/**
+ * A [badge]'s medal at [level], [width] wide: its picture in a bronze, silver or gold frame, or the
+ * specials' own, pink, or crystal for the epic ones. At level 0 it is greyed out.
+ */
+@Composable
+internal fun BadgeMedal(badge: Badge, level: Int, width: Dp, modifier: Modifier = Modifier) {
+    val unit = width / MEDAL_WIDTH
+    val frame =
+        when {
+            badge.epic -> MedalFrame.EPIC
+            badge.special -> MedalFrame.SPECIAL
+            else -> MedalFrame.entries[(level - 1).coerceAtLeast(0)]
+        }
+    val filter = if (level == 0) MEDAL_LOCKED else null
+    Box(modifier = modifier.size(width, unit * MEDAL_HEIGHT)) {
+        Image(painterResource(frame.frame), null, Modifier.matchParentSize(), colorFilter = filter)
+        val art = badge.medalArt
+        val size = frame.inside * art.scale
+        Image(
+            painterResource(art.art),
+            null,
+            Modifier.padding(start = unit * (MEDAL_MIDDLE_X - size / 2f), top = unit * (MEDAL_MIDDLE_Y - size / 2f))
+                .size(unit * size),
+            colorFilter = filter,
+        )
+    }
+}
+
+/**
+ * The player's [rank] on the edge of a panel — the HUD's start, the top of the game-over one — its
+ * [shield] that tall. It opens their card, but it is a medal, not a button: no surface of its own, it just grows a
+ * little when pointed at, and gives when pressed. While it [beats], it swells and settles over and over, to
+ * be noticed.
+ */
+@Composable
+internal fun RankSign(rank: Rank, shield: Dp, contentDescription: String, beats: Boolean = false, onClick: () -> Unit) {
+    val beat = remember { Animatable(1f) }
+    LaunchedEffect(beats) {
+        while (beats) {
+            beat.animateTo(SIGN_BEAT_SCALE, tween(SIGN_BEAT_MS))
+            beat.animateTo(1f, tween(SIGN_BEAT_MS))
+        }
+        beat.animateTo(1f)
+    }
+    RankInsignia(
+        rank,
+        shield,
+        modifier =
+            Modifier.spill(shield * SIGN_ROOM)
+                .offset(z = SIGN_Z)
+                .padding(shield * SIGN_ROOM)
+                .graphicsLayer {
+                    scaleX = beat.value
+                    scaleY = beat.value
+                }
+                .signTap(contentDescription, onClick = onClick),
+    )
+}
+
+/**
+ * Lets what follows be [room] bigger all around than the place it takes. What is raised off a panel is cut
+ * off at its own edge, so it needs the room inside — and the panel, outside.
+ */
+private fun Modifier.spill(room: Dp): Modifier = layout { measurable, constraints ->
+    val extra = room.roundToPx()
+    val placeable = measurable.measure(constraints.offset(2 * extra, 2 * extra))
+    layout(placeable.width - 2 * extra, placeable.height - 2 * extra) { placeable.place(-extra, -extra) }
+}
+
+private const val SIGN_BEAT_SCALE = 1.14f
+private const val SIGN_BEAT_MS = 420
+
+/** In front of everything on its panel. */
+private val SIGN_Z = SUMMARY_LAYER_Z + SUMMARY_INNER_Z
+
+/**
+ * Makes a sign tappable without making it look like a button: it grows, to [hoverScale], under a ray,
+ * a hand or the eyes, in place of the highlight that would give it a surface, and shrinks to
+ * [SIGN_PRESS_SCALE] while pressed.
+ */
+@Composable
+private fun Modifier.signTap(label: String, hoverScale: Float = SIGN_HOVER_SCALE, onClick: () -> Unit): Modifier {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val size by animateFloatAsState(if (pressed) SIGN_PRESS_SCALE else 1f, label = "sign")
+    return this.scale(size)
+        .spatialHoverEffect { hover -> scale(if (hover.isActive) hoverScale else 1f) }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            role = Role.Button,
+            onClick = { GameAudio.uiClick(); onClick() },
+        )
+        .controllerHapticFeedback(interactionSource = interactionSource)
+        .semantics { contentDescription = label }
+}
+
+private const val SIGN_HOVER_SCALE = 1.1f
+private const val SIGN_PRESS_SCALE = 0.92f
+/** The room around a sign at the edge of its panel, in heights of its shield: what it grows by would be cut off. */
+private const val SIGN_ROOM = 0.12f
+
+/**
+ * The player's [rank] floating by the intro's title: the insignia hanging off the start of a small
+ * plate with its [name]. Tapped like a [RankSign]. Named [contentDescription] as well.
+ */
+@Composable
+internal fun FloatingRankSign(rank: Rank, name: String, contentDescription: String, onClick: () -> Unit) {
+    fun px(v: Float): Dp = fpx(v * FLOATING_SIGN_SCALE)
+    val shape = RoundedCornerShape(50)
+    val shield = px(126f)
+    val height = px(84f)
+    // All on one layer: the hover is drawn by the system, which would grow the plate and leave behind an
+    // insignia on a layer of its own.
+    Box(modifier = Modifier.roomToGrow(SIGN_HOVER_SCALE).signTap(contentDescription, onClick = onClick)) {
+        Box(
+            modifier =
+                Modifier.padding(start = shield * (INSIGNIA_WIDTH / 2f), top = shield * INSIGNIA_MIDDLE - height / 2)
+                    .height(height)
+                    .clip(shape)
+                    .background(Brush.verticalGradient(listOf(GRAPE_TOP, GRAPE_BOTTOM)))
+                    .padding(start = wingReach(rank, shield) + px(10f), end = px(40f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = name,
+                style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(44f * FLOATING_SIGN_SCALE)),
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+        RankInsignia(rank, shield)
+    }
+}
+
+/**
+ * Leaves room around what follows for it to grow to [scale] without being cut off at the panel's edge: twice
+ * what it needs, as a panel is cut off right at its size. In shares of its own size, as a long name grows further.
+ */
+private fun Modifier.roomToGrow(scale: Float): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val x = (placeable.width * (scale - 1f)).roundToInt()
+    val y = (placeable.height * (scale - 1f)).roundToInt()
+    layout(placeable.width + 2 * x, placeable.height + 2 * y) { placeable.place(x, y) }
+}
+
+/** A little bigger than the gear across the title. */
+private const val FLOATING_SIGN_SCALE = 1.2f
+
+/**
+ * The player card's layout, on the summary's surface but wider: the [rank]'s insignia hanging off the
+ * corner with a [heading] beside it, the [sections] — missions and badges, each on its own
+ * [CardSection] — side by side, and the [button] under them.
+ */
+@Composable
+internal fun CardPanel(
+    rank: Rank,
+    heading: @Composable RowScope.() -> Unit,
+    sections: @Composable RowScope.() -> Unit,
+    button: @Composable () -> Unit,
+) {
+    // The shield stands on the panel's corner and hides it. As much room at the other side, so the panel
+    // keeps its middle.
+    val side = CARD_SHIELD * (INSIGNIA_WIDTH / 2f) - CARD_SHIELD_IN
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density * CARD_DRAWN, density.fontScale)) {
+        Box {
+            PanelSurface(
+                width = CARD_PADDING * 2 + CARD_MISSIONS_WIDTH + CARD_GAP + CARD_BADGES_WIDTH,
+                modifier = Modifier.padding(start = side, end = side, top = CARD_SHIELD * INSIGNIA_MIDDLE - CARD_SHIELD_IN),
+            ) {
+                Column(
+                    modifier = Modifier.padding(CARD_PADDING).offset(z = SUMMARY_LAYER_Z),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(fpx(36f)),
+                ) {
+                    Row(
+                        // Clear of the wings.
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(fpx(136f))
+                                .padding(start = CARD_SHIELD_IN + wingReach(rank, CARD_SHIELD) - CARD_PADDING + fpx(20f)),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                        content = heading,
+                    )
+                    Row(
+                        modifier = Modifier.height(CARD_SECTION_HEIGHT),
+                        horizontalArrangement = Arrangement.spacedBy(CARD_GAP),
+                        content = sections,
+                    )
+                    button()
+                }
+            }
+            RankInsignia(rank, CARD_SHIELD, modifier = Modifier.offset(z = SIGN_Z))
+        }
+    }
+}
+
+/** The card's insignia: its shield's height, and how far in from the panel's corner its middle is, both ways. */
+private val CARD_SHIELD = fpx(330f)
+private val CARD_SHIELD_IN = fpx(44f)
+
+private val CARD_PADDING = fpx(56f)
+private val CARD_GAP = fpx(36f)
+internal val CARD_MISSIONS_WIDTH = fpx(600f)
+/** The badges' eight columns. */
+internal val CARD_BADGES_WIDTH = fpx(1040f)
+/** Room for three rows of badges and the one picked. */
+private val CARD_SECTION_HEIGHT = fpx(750f)
+
+/** The card's heading: the rank's [label] ("RANK 2") over its [name]. */
+@Composable
+internal fun CardHeading(label: String, name: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(fpx(2f))) {
+        Text(text = label, style = summaryLabel(28f, FontWeight.SemiBold, tracking = 3.12f), color = LILAC)
+        Text(
+            text = name,
+            style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(72f)),
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** What the missions lead to, at the foot of theirs: [how] to get there, over the [goal]. */
+@Composable
+internal fun CardAim(how: String, goal: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(fpx(6f))) {
+        Text(text = how, style = summaryLabel(26f, FontWeight.Medium), color = LILAC_TEXT)
+        Text(text = goal, style = summaryLabel(30f, FontWeight.SemiBold), color = SCORE_SUN)
+    }
+}
+
+/** A line at the other end of the heading: that the game is paused. */
+@Composable
+internal fun CardNote(text: String) {
+    Text(text = text, style = summaryLabel(28f, FontWeight.Medium), color = LILAC_TEXT)
+}
+
+/** In place of the missions, at the top rank: a trophy over a [title], and [how] to go on from there. */
+@Composable
+internal fun CardTop(title: String, how: String, width: Dp) {
+    Column(
+        modifier = Modifier.width(width).fillMaxHeight().cardSection(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(fpx(28f), Alignment.CenterVertically),
+    ) {
+        MissionPicture(MissionIcon(R.drawable.art_badge_trophy), fpx(220f))
+        Text(
+            text = title,
+            style = summaryLabel(40f, FontWeight.SemiBold).copy(textAlign = TextAlign.Center),
+            color = SCORE_SUN,
+        )
+        Text(
+            text = how,
+            style = summaryLabel(30f, FontWeight.Medium).copy(textAlign = TextAlign.Center),
+            color = LILAC_TEXT,
+        )
+    }
+}
+
+/** The surface of one part of the card. */
+private fun Modifier.cardSection(): Modifier {
+    val shape = RoundedCornerShape(fpx(44f))
+    return clip(shape)
+        .background(Color.White.copy(alpha = 0.06f))
+        .border(fpx(2f), LILAC.copy(alpha = 0.18f), shape)
+        .padding(horizontal = fpx(40f), vertical = fpx(36f))
+}
+
+/**
+ * One part of the card, on a card of its own [width] wide: a small caps [title] with a [count] at the
+ * other end, over its [content], spread down the room left.
+ */
+@Composable
+internal fun CardSection(title: String, count: String, width: Dp, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.width(width).fillMaxHeight().cardSection()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = title, style = summaryLabel(28f, FontWeight.SemiBold, tracking = 3.12f), color = LILAC)
+            Text(text = count, style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = fsp(32f)), color = LILAC_TEXT)
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f).padding(top = fpx(20f)),
+            verticalArrangement = Arrangement.SpaceEvenly,
+            content = content,
+        )
+    }
+}
+
+/** The hairline between a section's parts. */
+@Composable
+internal fun CardDivider() {
+    Box(modifier = Modifier.fillMaxWidth().height(fpx(2f)).background(Color.White.copy(alpha = 0.12f)))
+}
+
+/**
+ * A mission: its [icon], the same as over the HUD, then its [text] over a bar filled to [progress] (0–1)
+ * and the [count] that stands for. Once [done], the bar is lime and has a tick.
+ */
+@Composable
+internal fun CardMission(icon: MissionIcon, text: String, progress: Float, count: String, done: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(fpx(22f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MissionPicture(icon, fpx(76f))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(fpx(12f))) {
+            Text(text = text, style = summaryLabel(30f, FontWeight.SemiBold), color = Color.White)
+            CardProgress(progress, count, done)
+        }
+    }
+}
+
+/** A bar filled to [progress] (0–1), with [count] after it — and a tick once it is [done]. */
+@Composable
+private fun CardProgress(progress: Float, count: String, done: Boolean) {
+    Row(horizontalArrangement = Arrangement.spacedBy(fpx(18f)), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier =
+                Modifier.weight(1f).height(fpx(16f)).clip(CircleShape).background(Color.White.copy(alpha = 0.14f))
+        ) {
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(if (done) SolidColor(GO_LIME) else Brush.horizontalGradient(listOf(SCORE_SUN, SCORE_FLAME)))
+            )
+        }
+        Text(text = count, style = TextStyle(fontFamily = DISPLAY_FONT, fontSize = fsp(30f)), color = if (done) GO_LIME else LILAC_TEXT)
+        if (done) {
+            Icon(
+                painter = painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = GO_LIME,
+                modifier = Modifier.size(fpx(34f)),
+            )
+        }
+    }
+}
+
+/** A row of [CardBadge]s across the badges' side of the card. */
+@Composable
+internal fun CardBadges(content: @Composable RowScope.() -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(fpx(8f)), content = content)
+}
+
+/** A badge to tap, named [label]: its medal, on a lit card while it is the [selected] one. */
+@Composable
+internal fun RowScope.CardBadge(
+    badge: Badge,
+    level: Int,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(fpx(28f))
+    Box(
+        modifier =
+            Modifier.weight(1f)
+                .clip(shape)
+                .background(Color.White.copy(alpha = if (selected) 0.16f else 0f))
+                .then(if (selected) Modifier.border(fpx(3f), SCORE_SUN.copy(alpha = 0.8f), shape) else Modifier)
+                .spatialHoverEffect()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = LocalIndication.current,
+                    role = Role.Button,
+                    onClick = { GameAudio.uiClick(); onClick() },
+                )
+                .controllerHapticFeedback(interactionSource = interactionSource)
+                .semantics {
+                    contentDescription = label
+                    this.selected = selected
+                }
+                .padding(vertical = fpx(6f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        BadgeMedal(badge, level, width = fpx(108f))
+    }
+}
+
+/** How far a badge has got: a bar filled to [progress] (0–1), and the [count] it stands for. */
+internal class BadgeProgress(val progress: Float, val count: String, val done: Boolean)
+
+/**
+ * The badge picked on the card: its medal, big, beside its [name], the [level] it is at, [how] to win
+ * it and — for those that add up — its [progress]. Always the same size, whatever the badge.
+ */
+@Composable
+internal fun CardBadgeDetail(
+    badge: Badge,
+    level: Int,
+    name: String,
+    levelName: String?,
+    how: String,
+    progress: BadgeProgress?,
+) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth().height(fpx(200f)),
+        horizontalArrangement = Arrangement.spacedBy(fpx(32f)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BadgeMedal(badge, level, width = fpx(188f), modifier = Modifier.offset(z = SUMMARY_INNER_Z))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(fpx(8f))) {
+            Row(horizontalArrangement = Arrangement.spacedBy(fpx(20f)), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = name,
+                    style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(48f)),
+                    color = Color.White,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (levelName != null) {
+                    Text(text = levelName, style = summaryLabel(26f, FontWeight.Bold, tracking = 3.12f), color = SCORE_SUN)
+                }
+            }
+            Text(text = how, style = summaryLabel(30f, FontWeight.Medium), color = LILAC_TEXT)
+            if (progress != null) CardProgress(progress.progress, progress.count, progress.done)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A badge just won
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A badge just won: its medal, big, standing on the top edge of a small panel with a [label], its
+ * [name], its [levelName] and [how] it was won. The medal bounces in, with rays turning behind it and
+ * stars flying off. The whole of it is one thing to tap, as the [hint] says; taps in the first
+ * [BADGE_DEAF_MS] are let go, as they may be a clap still going.
+ */
+@Composable
+internal fun BadgeWonCard(
+    badge: Badge,
+    level: Int,
+    label: String,
+    name: String,
+    levelName: String,
+    how: String,
+    hint: String,
+    onTap: () -> Unit,
+) {
+    val medal = remember { Animatable(0f) }
+    val burst = remember { Animatable(0f) }
+    var listening by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        launch {
+            delay(BADGE_DEAF_MS)
+            listening = true
+        }
+        delay(BADGE_MEDAL_AFTER_MS)
+        launch { burst.animateTo(1f, tween(BADGE_BURST_MS, easing = LinearEasing)) }
+        medal.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 180f))
+    }
+    Box(
+        modifier = Modifier.signTap("$label $name", hoverScale = BADGE_HOVER_SCALE) { if (listening) onTap() },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        PanelSurface(width = fpx(780f), modifier = Modifier.padding(top = BADGE_RAYS / 2f + fpx(10f))) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .offset(z = SUMMARY_LAYER_Z)
+                        .padding(start = fpx(56f), end = fpx(56f), top = fpx(230f), bottom = fpx(48f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(fpx(10f)),
+            ) {
+                Text(text = label, style = summaryLabel(34f, FontWeight.SemiBold, tracking = 3.12f), color = LILAC)
+                Text(
+                    text = name,
+                    style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(76f), textAlign = TextAlign.Center),
+                    color = Color.White,
+                )
+                Text(text = levelName, style = summaryLabel(34f, FontWeight.Bold, tracking = 3.12f), color = SCORE_SUN)
+                Text(text = how, style = summaryLabel(34f, FontWeight.Medium).copy(textAlign = TextAlign.Center), color = LILAC_TEXT)
+                Text(
+                    text = hint,
+                    style = summaryLabel(28f, FontWeight.Medium),
+                    color = LILAC,
+                    modifier = Modifier.padding(top = fpx(26f)),
+                )
+            }
+        }
+        // In front of the panel and its texts; the medal, in front of the rays in turn.
+        Box(modifier = Modifier.offset(z = BADGE_RAYS_Z).size(BADGE_RAYS), contentAlignment = Alignment.Center) {
+            WonRays { medal.value }
+            WonStars(BADGE_RAYS) { burst.value }
+            BadgeMedal(
+                badge = badge,
+                level = level,
+                width = fpx(330f),
+                modifier =
+                    // With room for it to bounce past its size.
+                    Modifier.spill(BADGE_MEDAL_ROOM).offset(z = BADGE_MEDAL_Z).padding(BADGE_MEDAL_ROOM).graphicsLayer {
+                        scaleX = medal.value
+                        scaleY = medal.value
+                        rotationZ = (1f - medal.value) * -50f
+                    },
+            )
+        }
+    }
+}
+
+/** Rays turning slowly behind something just won, as big as [shown] says, up to filling their room. */
+@Composable
+private fun BoxScope.WonRays(shown: () -> Float) {
+    val turn by rememberInfiniteTransition(label = "rays").animateFloat(0f, 360f, infiniteRepeatable(tween(BADGE_RAYS_TURN_MS, easing = LinearEasing)), label = "turn")
+    Box(
+        modifier =
+            Modifier.align(Alignment.Center)
+                .fillMaxHeight()
+                .aspectRatio(1f)
+                .graphicsLayer {
+                    val size = shown().coerceIn(0f, 1f)
+                    rotationZ = turn
+                    alpha = size
+                    scaleX = size
+                    scaleY = size
+                }
+                .drawBehind { drawRays() }
+    )
+}
+
+/** Stars flying off the middle of a room [reach] across, as [burst] goes from 0 to 1. */
+@Composable
+private fun WonStars(reach: Dp, burst: () -> Float) {
+    for (i in 0 until BADGE_STARS) {
+        Image(
+            painterResource(if (i % 2 == 0) R.drawable.particle_star else R.drawable.particle_sparkle),
+            contentDescription = null,
+            modifier =
+                Modifier.size(fpx(if (i % 2 == 0) 64f else 48f)).graphicsLayer {
+                    val p = burst()
+                    val angle = 2f * PI.toFloat() * (i + 0.5f) / BADGE_STARS
+                    val away = reach.toPx() * (0.16f + 0.34f * easeOut(p))
+                    translationX = cos(angle) * away
+                    translationY = sin(angle) * away
+                    rotationZ = 90f * p
+                    alpha = if (p == 0f) 0f else 1f - p * p
+                },
+        )
+    }
+}
+
+/** Golden rays from the middle, fading out toward the ends. */
+private fun DrawScope.drawRays() {
+    val reach = size.minDimension / 2f
+    val light = Brush.radialGradient(listOf(SCORE_SUN.copy(alpha = 0.75f), SCORE_FLAME.copy(alpha = 0f)), center, reach)
+    val half = PI.toFloat() / BADGE_RAY_COUNT / 2f
+    for (i in 0 until BADGE_RAY_COUNT) {
+        val angle = 2f * PI.toFloat() * i / BADGE_RAY_COUNT
+        drawPath(
+            Path().apply {
+                moveTo(center.x, center.y)
+                lineTo(center.x + cos(angle - half) * reach, center.y + sin(angle - half) * reach)
+                lineTo(center.x + cos(angle + half) * reach, center.y + sin(angle + half) * reach)
+                close()
+            },
+            light,
+        )
+    }
+}
+
+/** How far across the rays reach, how many there are, and how long they take to go round. */
+private val BADGE_RAYS = fpx(620f)
+/** How far the rays float off the panel, and the medal off the rays. */
+private val BADGE_RAYS_Z = SUMMARY_LAYER_Z + 14.dp
+private val BADGE_MEDAL_Z = 22.dp
+private val BADGE_MEDAL_ROOM = fpx(90f)
+private const val BADGE_RAY_COUNT = 12
+private const val BADGE_RAYS_TURN_MS = 24_000
+/** The medal comes in once the panel is nearly up; then stars fly off it. */
+private const val BADGE_MEDAL_AFTER_MS = 300L
+private const val BADGE_STARS = 10
+private const val BADGE_BURST_MS = 900
+private const val BADGE_DEAF_MS = 800L
+/** It is big: pointed at, it only grows a little. */
+private const val BADGE_HOVER_SCALE = 1.03f
+
+/**
+ * What a finished round did for the missions: a [title] over the [rows], each a [MissionRow]. The whole of
+ * it is one thing to tap, as the [hint] says.
+ */
+@Composable
+internal fun MissionsDoneCard(title: String, hint: String, onTap: () -> Unit, rows: @Composable ColumnScope.() -> Unit) {
+    Box(modifier = Modifier.signTap(title, hoverScale = 1f, onClick = onTap)) {
+        PanelSurface(width = fpx(960f)) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .offset(z = SUMMARY_LAYER_Z)
+                        .padding(start = fpx(72f), end = fpx(72f), top = fpx(56f), bottom = fpx(48f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(fpx(40f)),
+            ) {
+                Text(
+                    text = title,
+                    style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(80f), textAlign = TextAlign.Center),
+                    color = Color.White,
+                )
+                rows()
+                Text(text = hint, style = summaryLabel(28f, FontWeight.Medium), color = LILAC)
+            }
+        }
+    }
+}
+
+/**
+ * Something to know before playing on: its pictures, [art], side by side over a [title] and the [text] that explains it.
+ * The whole of it is one thing to tap, as the [hint] says.
+ */
+@Composable
+internal fun TipCard(@DrawableRes art: IntArray, title: String, text: String, hint: String, onTap: () -> Unit) {
+    Box(modifier = Modifier.signTap(title, hoverScale = 1f, onClick = onTap)) {
+        PanelSurface(width = fpx(860f)) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .offset(z = SUMMARY_LAYER_Z)
+                        .padding(start = fpx(72f), end = fpx(72f), top = fpx(48f), bottom = fpx(48f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(fpx(20f)),
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(fpx(40f))) {
+                    for (picture in art) Image(painterResource(picture), contentDescription = null, modifier = Modifier.size(fpx(190f)))
+                }
+                Text(
+                    text = title,
+                    style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(80f), textAlign = TextAlign.Center),
+                    color = Color.White,
+                )
+                Text(text = text, style = summaryLabel(38f, FontWeight.Medium).copy(textAlign = TextAlign.Center), color = LILAC_TEXT)
+                Text(
+                    text = hint,
+                    style = summaryLabel(28f, FontWeight.Medium),
+                    color = LILAC,
+                    modifier = Modifier.padding(top = fpx(20f)),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The rank going up: once [shown], the insignia of the new [rank] springs out on the top edge of a small
+ * panel, with rays and stars. A [label], the rank's [name] and its [number]. The whole of it is one thing to
+ * tap, as the [hint] says.
+ */
+@Composable
+internal fun RankUpCard(
+    rank: Rank,
+    shown: Boolean,
+    label: String,
+    name: String,
+    number: String,
+    hint: String,
+    onTap: () -> Unit,
+) {
+    val fresh = remember { Animatable(0f) }
+    val burst = remember { Animatable(0f) }
+    LaunchedEffect(shown) {
+        if (!shown) return@LaunchedEffect
+        launch { burst.animateTo(1f, tween(BADGE_BURST_MS, easing = LinearEasing)) }
+        fresh.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 180f))
+    }
+    Box(modifier = Modifier.signTap("$label $name", hoverScale = 1f, onClick = onTap), contentAlignment = Alignment.TopCenter) {
+        PanelSurface(width = fpx(780f), modifier = Modifier.padding(top = RANK_RAYS / 2f + fpx(10f))) {
+            Column(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .offset(z = SUMMARY_LAYER_Z)
+                        .padding(start = fpx(40f), end = fpx(40f), top = fpx(236f), bottom = fpx(48f)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(fpx(10f)),
+            ) {
+                Text(text = label, style = summaryLabel(34f, FontWeight.SemiBold, tracking = 3.12f), color = LILAC)
+                Text(
+                    text = name,
+                    style = TextStyle(fontFamily = wordsFont(), fontSize = fsp(80f), textAlign = TextAlign.Center),
+                    color = Color.White,
+                )
+                Text(text = number, style = summaryLabel(34f, FontWeight.Bold, tracking = 3.12f), color = SCORE_SUN)
+                Text(
+                    text = hint,
+                    style = summaryLabel(28f, FontWeight.Medium),
+                    color = LILAC,
+                    modifier = Modifier.padding(top = fpx(26f)),
+                )
+            }
+        }
+        // In front of the panel and its texts; the insignia, in front of the rays in turn.
+        Box(modifier = Modifier.offset(z = BADGE_RAYS_Z).size(RANK_STAGE, RANK_RAYS), contentAlignment = Alignment.Center) {
+            WonRays { fresh.value }
+            WonStars(RANK_RAYS) { burst.value }
+            Box(modifier = Modifier.offset(z = BADGE_MEDAL_Z).size(RANK_STAGE, RANK_RAYS), contentAlignment = Alignment.Center) {
+                RankInsignia(
+                    rank,
+                    RANK_SHIELD,
+                    modifier =
+                        // Its shield's middle, not its room's, on the panel's edge.
+                        Modifier.absoluteOffset(y = RANK_SHIELD * (INSIGNIA_HEIGHT / 2f - INSIGNIA_MIDDLE)).graphicsLayer {
+                            scaleX = fresh.value
+                            scaleY = fresh.value
+                            alpha = fresh.value.coerceIn(0f, 1f)
+                        },
+                )
+            }
+        }
+    }
+}
+
+/** The insignia's shield, the rays behind it, and the room its wings spring out into. */
+private val RANK_SHIELD = fpx(300f)
+private val RANK_RAYS = fpx(760f)
+private val RANK_STAGE = fpx(1100f)

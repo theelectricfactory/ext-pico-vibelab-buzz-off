@@ -10,6 +10,10 @@ import com.pico.spatial.core.ecs.animation.EaseType
 import com.pico.spatial.core.ecs.animation.TweenAnimation
 import com.pico.spatial.core.ecs.resource.AnimationResource
 import com.pico.spatial.core.math.Vector3
+import kotlin.coroutines.resume
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 /*
  * How the panels come and go, after the globe game's: a panel pops in — from small, past full size,
@@ -18,13 +22,22 @@ import com.pico.spatial.core.math.Vector3
  * whole panel that bounces, its layers and all.
  */
 
+/**
+ * Sets this panel entity's full size — the scale its pop settles at, and its bump starts from — as a
+ * share of the size it is drawn at: 0.75 shows it a quarter smaller. 1 unless set. Main thread only.
+ */
+internal fun Entity.setPanelSize(size: Float) {
+    fullSize[this] = size
+    if (enabled && this !in hideAfterPop) components[TransformComponent::class.java]?.scaleVector = Vector3(size)
+}
+
 /** Shows this panel entity, popping it in from [POP_SMALL] to full size. Main thread only. */
 internal fun Entity.popIn() {
     hideAfterPop.remove(this)?.let(main::removeCallbacks)
     enabled = true // Before animating: the SDK will not animate a disabled entity.
     if (!playScaleSteps(POP_SMALL, POP_STEPS)) {
         // No animation is no reason to leave the panel shrunk.
-        components[TransformComponent::class.java]?.scaleVector = Vector3(1f)
+        components[TransformComponent::class.java]?.scaleVector = Vector3(fullSize[this] ?: 1f)
     }
 }
 
@@ -58,6 +71,32 @@ internal fun Entity.popOut(then: (() -> Unit)? = null) {
     main.postDelayed(hide, POP_MILLIS)
 }
 
+/** [popOut], waiting until it is hidden. Main thread only. */
+internal suspend fun Entity.popOutAndWait() = suspendCancellableCoroutine { waiting ->
+    popOut { if (waiting.isActive) waiting.resume(Unit) }
+}
+
+/**
+ * [popIn] for a panel whose content has just been swapped for another: what it draws lags a few frames
+ * behind, and popped in at once it would show the old one first. So it waits [REDRAW_MS], too small to be
+ * seen — not disabled, for it to be drawn. Main thread only.
+ */
+internal suspend fun Entity.popInRedrawn() {
+    components[TransformComponent::class.java]?.scaleVector = Vector3(UNSEEN)
+    enabled = true
+    try {
+        delay(REDRAW_MS)
+    } catch (e: CancellationException) {
+        enabled = false
+        throw e
+    }
+    popIn()
+}
+
+/** How long a panel is given to draw its new content, and its size meanwhile. */
+private const val REDRAW_MS = 150L
+private const val UNSEEN = 0.001f
+
 /**
  * A quick bump of a panel already showing — a touch bigger and straight back — as the score panel
  * does when points land. Skipped while it is hidden or popping out. Main thread only.
@@ -75,6 +114,9 @@ private val BUMP_STEPS =
     )
 
 private val main = Handler(Looper.getMainLooper())
+
+/** Each panel's full size, where it is not 1: see [setPanelSize]. */
+private val fullSize = mutableMapOf<Entity, Float>()
 
 /** The hide each popping-out panel is waiting on, so popping it back in can cancel it. */
 private val hideAfterPop = mutableMapOf<Entity, Runnable>()
@@ -100,12 +142,16 @@ private val POP_MILLIS = (POP_STEPS.sumOf { it.second.toDouble() } * 1000).toLon
 /**
  * Plays [steps] on this entity's scale, one after another from [from], with the SDK's tween
  * animations in a sequence. Sets [from] first, so no frame shows the old size. The entity must
- * already be enabled. Returns whether it is playing.
+ * already be enabled. Returns whether it is playing. Scales are shares of the panel's full size
+ * ([setPanelSize]).
  */
 private fun Entity.playScaleSteps(from: Float, steps: List<Triple<Float, Float, EaseType>>): Boolean {
-    components[TransformComponent::class.java]?.scaleVector = Vector3(from)
+    val size = fullSize[this] ?: 1f
+    val start = from * size
+    val sized = steps.map { (to, seconds, ease) -> Triple(to * size, seconds, ease) }
+    components[TransformComponent::class.java]?.scaleVector = Vector3(start)
     // A failed play does not always throw: it can hand back an invalid controller instead.
-    return runCatching { playAnimation(AnimationResource.sequence(scaleTweens(from, steps))).valid }
+    return runCatching { playAnimation(AnimationResource.sequence(scaleTweens(start, sized))).valid }
         .onFailure { Log.w(TAG, "Panel pop failed", it) }
         .getOrDefault(false)
 }

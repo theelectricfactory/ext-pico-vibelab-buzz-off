@@ -24,6 +24,8 @@
     <string name="over_record_subtitle">你刷新了最高分。</string>
     <string name="over_title">游戏结束</string>
     <string name="over_subtitle">这次虫子赢了。</string>
+    <string name="over_ended_title">干得漂亮！</string>
+    <string name="over_ended_subtitle">你完成了全部三项任务。</string>
     <string name="stat_time">时间</string>
     <string name="stat_score">得分</string>
     <string name="stat_best">最高分</string>
@@ -35,9 +37,16 @@
     <string name="confirm_leave_subtitle">本局得分不会被保存。</string>
     <string name="confirm_restart_title">重新开始？</string>
     <string name="confirm_restart_subtitle">得分和时间将会清零。</string>
+    <string name="confirm_end_title">结束本局？</string>
+    <string name="confirm_end_subtitle">任务全部完成！现在结束，还是继续得分？</string>
     <string name="button_keep_playing">继续游戏</string>
     <string name="button_leave">退出</string>
     <string name="button_restart">重新开始</string>
+    <string name="button_end">结束本局</string>
+    <string name="confirm_reset_title">重置进度？</string>
+    <string name="confirm_reset_subtitle">等级、徽章和最高分都会清空，教程也会重新开始。</string>
+    <string name="button_cancel">取消</string>
+    <string name="button_reset">重置</string>
 
     <!-- Settings -->
     <string name="settings_title">设置</string>
@@ -45,6 +54,8 @@
     <string name="settings_language">语言</string>
     <string name="settings_music">音乐</string>
     <string name="settings_sounds">音效</string>
+    <string name="settings_progress">进度</string>
+    <string name="settings_reset">重置</string>
     <string name="settings_done">完成</string>
 
     <!-- Word callouts -->
@@ -55,4 +66,117 @@
     <string name="callout_ouch">哎哟！</string>
     <string name="callout_itchy">好痒！</string>
     <string name="callout_bzzt">嗞嗞！</string>
+
+    <!-- Player card -->
+    <string name="card_open">玩家卡片</string>
+    <string name="card_rank">等级 %1$s</string>
+    <string name="card_next_how">在同一局内完成全部三项任务即可升级。</string>
+    <string name="card_next_rank">下一级：%1$s</string>
+    <string name="card_top_how">任务已全部完成。\n去集齐所有徽章，刷新最高分吧！</string>
+    <string name="card_top_rank">你已达到最高等级！</string>
+    <string name="card_missions">当前任务</string>
+    <string name="card_badges">徽章</string>
+    <string name="card_of">%1$s / %2$s</string>
+
+    <!-- Ranks -->
+    <string name="rank_rookie_swatter">新手灭虫员</string>
+    <string name="rank_gentle_hands">温柔之手</string>
+    <string name="rank_gadget_pro">道具达人</string>
+    <string name="rank_sting_dodger">闪避高手</string>
+    <string name="rank_combo_clapper">连击能手</string>
+    <string name="rank_swarm_breaker">虫群克星</string>
+    <string name="rank_wasp_hunter">黄蜂猎手</string>
+    <string name="rank_untouchable">无懈可击</string>
+    <string name="rank_exterminator">灭虫专家</string>
+    <string name="rank_bug_legend">虫界传奇</string>
+
+    <!-- What to do, for a mission or a badge. %1$s is how many, or a time ("1:30"). -->
+    <string name="goal_flies">拍死%1$s只苍蝇</string>
+    <string name="goal_mosquitoes">拍死%1$s只蚊子</string>
+    <string name="goal_wasps">拍死%1$s只黄蜂</string>
+    <string name="goal_wasps_attacking">拍死%1$s只正在攻击的黄蜂</string>
+    <string name="goal_wasps_clap">一掌拍死%1$s只黄蜂</string>
+    <string name="goal_bad_bugs">拍死%1$s只害虫</string>
+    <string name="goal_survive">坚持%1$s</string>
+    <string name="goal_gentle_time">坚持%1$s不误伤益虫</string>
+    <string name="goal_gentle_row">连续拍死%1$s只害虫，不误伤益虫</string>
+    <string name="goal_power_ups">使用%1$s次道具</string>
+    <string name="goal_power_up_kinds">使用%1$s种不同的道具</string>
+    <string name="goal_slowed">拍死%1$s只被香茅减速的害虫</string>
+    <string name="goal_dodges">躲开%1$s次攻击</string>
+    <string name="goal_sting_free">坚持%1$s不被叮</string>
+    <string name="goal_combos_x3">达成%1$s次x3连击</string>
+    <string name="goal_combo">不靠蜂蜜达成x%1$s连击</string>
+    <string name="goal_combo_points">获得%1$s连击得分</string>
+    <string name="goal_claps_two">一掌拍死至少2只虫子，共%1$s次</string>
+    <string name="goal_clap">一掌拍死%1$s只害虫</string>
+    <string name="goal_honey">在同一罐蜂蜜旁拍死%1$s只害虫</string>
+    <string name="goal_score">获得%1$s分</string>
+    <string name="goal_flawless">坚持%1$s不被叮，也不误伤益虫</string>
+
+    <!-- Badges: the name, and how to win those no goal above describes -->
+    <string name="badge_fly_swatter">苍蝇拍</string>
+    <string name="badge_mosquito_hunter">蚊子猎手</string>
+    <string name="badge_wasp_slayer">黄蜂杀手</string>
+    <string name="badge_cant_touch_me">碰不到我</string>
+    <string name="badge_gadget_collector">道具收藏家</string>
+    <string name="badge_zen_gardener">禅意园丁</string>
+    <string name="badge_zen_gardener_how">在%1$s局中坚持1:30以上，不误伤益虫</string>
+    <string name="badge_record_breaker">破纪录者</string>
+    <string name="badge_record_breaker_how">%1$s次刷新最高分</string>
+    <string name="badge_climber">攀登者</string>
+    <string name="badge_climber_how">达到等级%1$s</string>
+    <string name="badge_first_clap">第一掌</string>
+    <string name="badge_first_clap_how">拍死第一只虫子</string>
+    <string name="badge_take_out_the_trash">扔垃圾</string>
+    <string name="badge_take_out_the_trash_how">捡起一只拍死的虫子，再扔掉</string>
+    <string name="badge_full_set">集齐全套</string>
+    <string name="badge_full_set_how">一局内拍死全部五种虫子</string>
+    <string name="badge_flower_crasher">花丛不速客</string>
+    <string name="badge_flower_crasher_how">趁蝴蝶绕花飞舞时，单独拍中它</string>
+    <string name="badge_full_toolbox">工具齐全</string>
+    <string name="badge_full_toolbox_how">一局内用遍全部五种道具</string>
+    <string name="badge_rainbow">彩虹</string>
+    <string name="badge_rainbow_how">按顺序连续拍死苍蝇、蚊子、黄蜂、瓢虫和蝴蝶，中间不拍别的</string>
+    <string name="badge_bullet_time">子弹时间</string>
+    <string name="badge_bullet_time_how">在香茅让虫子变慢时躲开一次攻击</string>
+    <string name="badge_purist">纯粹主义者</string>
+    <string name="badge_purist_how">开局2分30秒内不使用任何道具并存活</string>
+    <string name="badge_slippery">滑不留手</string>
+    <string name="badge_slippery_how">连续躲开三次攻击，中间不被叮</string>
+    <string name="badge_marathon">马拉松</string>
+    <string name="badge_marathon_how">一局内坚持5:00</string>
+    <string name="badge_comeback">绝地反击</string>
+    <string name="badge_comeback_how">只剩半颗心时再得1,000分</string>
+    <string name="badge_full_house">满堂彩</string>
+    <string name="badge_full_house_how">不靠蜂蜜，一掌同时拍死苍蝇、蚊子和黄蜂</string>
+    <string name="badge_hanging_by_a_thread">命悬一线</string>
+    <string name="badge_hanging_by_a_thread_how">只剩半颗心时坚持30秒</string>
+    <string name="badge_collateral_damage">误伤友军</string>
+    <string name="badge_collateral_damage_how">一掌同时拍中害虫和益虫</string>
+    <string name="badge_peace_and_love">爱与和平</string>
+    <string name="badge_peace_and_love_how">整整一分钟不拍任何虫子</string>
+    <string name="badge_perfect_zero">完美零分</string>
+    <string name="badge_perfect_zero_how">拍死过虫子，最后得分却正好是0</string>
+    <string name="level_bronze">铜牌</string>
+    <string name="level_silver">银牌</string>
+    <string name="level_gold">金牌</string>
+    <string name="badge_special">特别徽章</string>
+    <string name="badge_epic">史诗徽章</string>
+    <string name="badge_goal">%1$s：%2$s</string>
+    <string name="slow_tip_title">慢动作！</string>
+    <string name="slow_tip_text">香茅会让虫子变慢几秒钟，趁机拍死它们！</string>
+    <!-- The tutorial, before the first attack. -->
+    <string name="attack_tip_title">小心！</string>
+    <string name="attack_tip_text">蚊子和黄蜂会来叮你。在它们靠近之前拍死它们，或者移开头部躲避！</string>
+    <string name="rank_hint_title">这是你的等级！</string>
+    <string name="rank_hint_text">随时点按，查看你的进度</string>
+    <string name="badge_won">获得新徽章！</string>
+    <string name="badge_won_tap">点按继续游戏</string>
+
+    <!-- The button over the missions, once all three are done. -->
+    <string name="missions_end">提前结束本局</string>
+    <string name="round_missions_all">任务全部完成！</string>
+    <string name="round_rank_up">等级提升！</string>
+    <string name="round_next">拍手或点按以继续</string>
 </resources>

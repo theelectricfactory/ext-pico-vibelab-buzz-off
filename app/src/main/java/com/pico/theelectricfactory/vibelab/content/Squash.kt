@@ -57,6 +57,12 @@ internal class SquashingComponent(val baseScale: Vector3) : Component() {
     var heldBy: Int? = null
     /** Its velocity while held, following the hand: what it is thrown with when let go. */
     var handVelocity = Vector3()
+    /**
+     * Pinned where it came to rest: its body is kinematic, so nothing moves it — not the physics
+     * settling, not the room's mesh being rebuilt under it — and its rest runs out on time. A pinch
+     * still picks it up; let go, it is a falling body again until it rests anew.
+     */
+    var pinned = false
 
     /** Lying still, on the floor or on whatever it landed on: it can be picked up, and is timed out. */
     val resting: Boolean
@@ -86,11 +92,26 @@ internal class InsectSquashSystem : System() {
     private var palmsApart = true
     /** Whether each hand's pinch — 0 left, 1 right — was closed last frame, to catch it closing. */
     private val pinchClosed = BooleanArray(2)
+    /**
+     * Insects a clap has caught but not squashed yet: a clap into a swarm catches a dozen or more,
+     * and each squash blocks the main thread several ms (sound, particles, body), so a big combo all
+     * in one frame would freeze the game for a moment. They are squashed at most
+     * [SQUASHES_PER_FRAME] a frame instead — a few frames, well inside the combo's window.
+     */
+    private val caught = ArrayDeque<Entity>()
 
     override fun update(context: SceneUpdateContext) {
-        // No squashing while the settings are open, in the intro too: hands are busy with the panel.
-        // What is already falling carries on.
-        if (!Game.inputBlocked) detectClap(context)
+        // No squashing while the settings are open, in the intro too: hands are busy with the panel. Nor
+        // while the round is frozen for a power-up. What is already falling carries on.
+        if (!Game.squashBlocked) {
+            detectClap(context)
+        } else if (Game.tipOpen && clapped() != null) {
+            // Read: it goes. That clap squashes nothing.
+            Game.dismissTip()
+        }
+        squashCaught()
+        // Nothing left of the clap to squash: it can be told as a whole.
+        if (caught.isEmpty()) Progress.clapOver()
         advanceSquashes(context, context.deltaTime)
     }
 
@@ -102,28 +123,57 @@ internal class InsectSquashSystem : System() {
                 .and(!EntityQueryCondition.hasComponent(TitleOrbitComponent::class.java))
         )
 
-    private fun detectClap(context: SceneUpdateContext) {
-        val hands = HandInput.provider?.latestData ?: return
-        val left = hands.left?.get(HandJoint.Index.PALM)?.position ?: return
-        val right = hands.right?.get(HandJoint.Index.PALM)?.position ?: return
+    /** The point between the palms, on the frame a clap closes; null on every other. */
+    private fun clapped(): Vector3? {
+        val hands = HandInput.provider?.latestData ?: return null
+        val left = hands.left?.get(HandJoint.Index.PALM)?.position ?: return null
+        val right = hands.right?.get(HandJoint.Index.PALM)?.position ?: return null
 
         val gap = Vector3.distance(left, right)
         if (gap > CLAP_RELEASE_DISTANCE) palmsApart = true
-        if (gap > CLAP_DISTANCE || !palmsApart) return
+        if (gap > CLAP_DISTANCE || !palmsApart) return null
         palmsApart = false
+        return Vector3.lerp(left, right, 0.5f)
+    }
 
-        val clap = Vector3.lerp(left, right, 0.5f)
+    private fun detectClap(context: SceneUpdateContext) {
+        val clap = clapped() ?: return
+
+        // Between rounds there is nothing to squash: it moves on what the round brought.
+        if (RoundEnd.running) return RoundEnd.skip()
+
         for (insect in aliveInsects(context)) {
+            if (insect in caught) continue
             val transform = insect.components[TransformComponent::class.java] ?: continue
             val clapLocal = insect.getParent()?.convertPositionFrom(clap, null) ?: clap
-            if (Vector3.distance(clapLocal, transform.position) <= SQUASH_REACH) {
-                squash(insect, transform)
-            }
+            if (Vector3.distance(clapLocal, transform.position) <= SQUASH_REACH) caught.addLast(insect)
+        }
+    }
+
+    /** Squashes the next of the [caught] insects, [SQUASHES_PER_FRAME] at most. */
+    private fun squashCaught() {
+        var budget = SQUASHES_PER_FRAME
+        while (budget > 0) {
+            val insect = caught.removeFirstOrNull() ?: return
+            // Gone meanwhile — the round ended, or another clap got it first.
+            val transform =
+                runCatching {
+                        insect.takeIf {
+                            it.scene != null &&
+                                it.components.has(InsectComponent::class.java) &&
+                                !it.components.has(SquashingComponent::class.java)
+                        }?.components?.get(TransformComponent::class.java)
+                    }
+                    .getOrNull() ?: continue
+            squash(insect, transform)
+            budget--
         }
     }
 
     private fun squash(insect: Entity, transform: TransformComponent) {
         val bug = insect.components[InsectComponent::class.java] ?: return
+        // As it was when hit, before the squash changes any of it.
+        val report = report(insect, bug.type, transform.position)
         // A wasp squashed mid-attack frees the turn for the next one.
         insect.components[FlightComponent::class.java]?.let { StrikeToken.release(it) }
         insect.components.remove(FlightComponent::class.java)
@@ -137,13 +187,14 @@ internal class InsectSquashSystem : System() {
         } else {
             Score.add(bug.type)
             Stats.squashed(bug.type)
+            Progress.squashed(report)
             PointsPopups.show(transform.position, bug.type)
         }
         GameAudio.squashAt(transform.position)
         // SPLAT! — stickers burst out of the hit: red ones for a good bug, which costs.
         ParticlesInput.particles?.splat(transform.position, good = bug.type.good)
         // A combo grows with each bad bug in a row, and Good rises in pitch with it.
-        val chain = if (intro) 0 else Combo.squashed(bug.type, transform.position)
+        val chain = if (intro) 0 else Combo.squashed(bug.type, transform.position, report.lured)
         // The round's first good bug squashed: the count has just gone to one.
         val firstGood = !intro && bug.type.good && Stats.squashed.filterKeys { it.good }.values.sum() == 1
         GameAudio.scored(if (intro) 0 else bug.type.points, chain, firstGood)
@@ -161,6 +212,21 @@ internal class InsectSquashSystem : System() {
                 pendingHop = hop
                 pendingSpin = insect.tumbleSpin()
             }
+    }
+
+    /** What [Progress] needs to know about [insect], of [type], as it is hit at [position]. */
+    private fun report(insect: Entity, type: InsectType, position: Vector3): SquashReport {
+        val flight = insect.components[FlightComponent::class.java]
+        val attacking = flight != null && flight.style is FlightStyle.Strike && flight.strikeStage in ATTACKING
+        return SquashReport(
+            type = type,
+            attacking = attacking,
+            slowed = PowerUpEffects.slowed,
+            lured = flight?.lured == true,
+            gathered = flight?.gathered == true,
+            atFlowers = type.good && flight?.lured == true && PowerUpEffects.lureFor(type)?.near(position) == true,
+            tutorial = insect.components.has(TutorialComponent::class.java),
+        )
     }
 
     /** This frame's pinches, one per hand (0 left, 1 right): null for a hand not tracked. */
@@ -193,6 +259,7 @@ internal class InsectSquashSystem : System() {
                     val squash = insect.components[SquashingComponent::class.java] ?: return@let
                     squash.heldBy = hand
                     squash.handVelocity = Vector3()
+                    squash.pinned = false
                     // The hand moves it now, not the physics engine.
                     insect.components[RigidBodyComponent::class.java]?.rigidBodyMode = RigidBodyMode.KINEMATIC
                 }
@@ -236,6 +303,7 @@ internal class InsectSquashSystem : System() {
                 insect.components[RigidBodyComponent::class.java]?.rigidBodyMode = RigidBodyMode.DYNAMIC
                 val throwing = squash.handVelocity.let { if (it.length() > THROW_MAX_SPEED) it.normalize() * THROW_MAX_SPEED else it }
                 insect.launch(transform.position, throwing)
+                Progress.letGo()
             }
 
             // The body exists now: the hop and the tumble can be given.
@@ -248,6 +316,13 @@ internal class InsectSquashSystem : System() {
                 continue
             }
 
+            // Pinned at rest: it only waits out its time.
+            if (squash.pinned) {
+                squash.restingFor += dt
+                if (squash.restingFor >= SQUASH_SETTLED_AFTER + SQUASH_REST_TIME) finished += insect
+                continue
+            }
+
             // The physics engine moves it; this only watches whether it has come to rest.
             val position = transform.position
             val moved = squash.lastPosition?.let { Vector3.distance(it, position) } ?: Float.MAX_VALUE
@@ -257,8 +332,15 @@ internal class InsectSquashSystem : System() {
             // Still before it ever moved is the body not yet falling, not lying at rest — unless it
             // never moves at all, which counts as resting after a while rather than lingering for ever.
             if (still && (squash.hasMoved || squash.elapsed >= SQUASH_NEVER_MOVED_AFTER)) {
+                val wasResting = squash.resting
                 squash.restingFor += dt
                 squash.movingFor = 0f
+                if (squash.resting && !wasResting) {
+                    // At rest: pinned there for the rest of its time, unless a pinch picks it up.
+                    insect.components.set(PhysicsVelocityComponent())
+                    insect.components[RigidBodyComponent::class.java]?.rigidBodyMode = RigidBodyMode.KINEMATIC
+                    squash.pinned = true
+                }
             } else {
                 squash.restingFor = 0f
                 squash.movingFor += dt
@@ -383,6 +465,9 @@ private const val CLAP_RELEASE_DISTANCE = 0.15f
 /** How close the clap has to land to an insect's center to squash it. */
 private const val SQUASH_REACH = 0.15f
 
+/** The most insects squashed in one frame; a clap that catches more spreads them over the next frames. */
+private const val SQUASHES_PER_FRAME = 3
+
 /** Extra scale at the end of the squash: 0.25 ends 25% bigger. */
 private const val SQUASH_GROWTH = 0.25f
 
@@ -429,8 +514,11 @@ private const val SQUASH_SETTLED_AFTER = 0.3f
 /** Seconds after which a body that has never moved counts as at rest anyway. */
 private const val SQUASH_NEVER_MOVED_AFTER = 2f
 
-/** Seconds it lies at rest before it is removed — counted afresh each time it comes to rest. */
-private const val SQUASH_REST_TIME = 6f
+/**
+ * Seconds it lies at rest before it is removed — counted afresh each time it comes to rest, which
+ * once pinned is only after being picked up and let go.
+ */
+private const val SQUASH_REST_TIME = 15f
 
 /** Removed if it keeps moving this long without settling, or drops this far below the floor, in meters. */
 private const val SQUASH_MAX_MOVING_TIME = 8f

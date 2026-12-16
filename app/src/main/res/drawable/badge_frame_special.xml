@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="212dp"
+    android:viewportWidth="200"
+    android:viewportHeight="212">
+    <path
+        android:pathData="M82.68 38.00Q100.00 28.00 117.32 38.00L155.43 60.00Q172.75 70.00 172.75 90.00L172.75 134.00Q172.75 154.00 155.43 164.00L117.32 186.00Q100.00 196.00 82.68 186.00L44.57 164.00Q27.25 154.00 27.25 134.00L27.25 90.00Q27.25 70.00 44.57 60.00Z"
+        android:fillColor="#8A1F58" />
+    <path
+        android:pathData="M82.68 32.00Q100.00 22.00 117.32 32.00L155.43 54.00Q172.75 64.00 172.75 84.00L172.75 128.00Q172.75 148.00 155.43 158.00L117.32 180.00Q100.00 190.00 82.68 180.00L44.57 158.00Q27.25 148.00 27.25 128.00L27.25 84.00Q27.25 64.00 44.57 54.00Z"
+        android:strokeColor="#8A1F58"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="22" android:endX="0" android:endY="190" android:startColor="#FFD3EA" android:endColor="#E8488F" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M86.14 46.00Q100.00 38.00 113.86 46.00L145.03 64.00Q158.89 72.00 158.89 88.00L158.89 124.00Q158.89 140.00 145.03 148.00L113.86 166.00Q100.00 174.00 86.14 166.00L54.97 148.00Q41.11 140.00 41.11 124.00L41.11 88.00Q41.11 72.00 54.97 64.00Z"
+        android:fillColor="#C2336F" />
+    <path
+        android:pathData="M86.14 49.00Q100.00 41.00 113.86 49.00L143.73 66.25Q157.59 74.25 157.59 90.25L157.59 124.75Q157.59 140.75 143.73 148.75L113.86 166.00Q100.00 174.00 86.14 166.00L56.27 148.75Q42.41 140.75 42.41 124.75L42.41 90.25Q42.41 74.25 56.27 66.25Z"
+        android:fillColor="#FFE3F2" />
+    <path
+        android:pathData="M87.01 49.50Q100.00 42.00 112.99 49.50L142.44 66.50Q155.43 74.00 155.43 89.00L155.43 123.00Q155.43 138.00 142.44 145.50L112.99 162.50Q100.00 170.00 87.01 162.50L57.56 145.50Q44.57 138.00 44.57 123.00L44.57 89.00Q44.57 74.00 57.56 66.50Z"
+        android:strokeColor="#8A1F58"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="42" android:endX="0" android:endY="170" android:startColor="#D9F7FF" android:endColor="#78A9F0" />
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M50 94V80Q50 75 55 72L95 50Q100 47 105 50L145 72C114 66 80 72 50 94Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.4" />
+</vector>
