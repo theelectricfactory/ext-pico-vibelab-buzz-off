@@ -10,11 +10,11 @@ android {
 
     defaultConfig {
         // The app's identity on the device and in the store: it cannot change once published.
-        applicationId = "com.pico.theelectricfactory.vibelab.buzzoff"
+        applicationId = "com.theelectricfactory.vibelab.buzzoff"
         minSdk = 35
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 1
+        versionName = "1.0"
 
         ndk { abiFilters.add("arm64-v8a") }
     }
@@ -53,7 +53,6 @@ dependencies {
     implementation(libs.design)
     implementation(libs.tracking)
     implementation(libs.sense)
-    implementation(project(":editor-asset"))
 }
 
 // Load-bearing: SpatialUI ships its own fork of compose.ui / compose.foundation under

@@ -29,6 +29,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "buzzoff"
+rootProject.name = "pico-vibelab-buzzoff"
 include(":app")
-include(":editor-asset")

@@ -16,8 +16,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.pico.spatial.core.ecs.AttachmentPanelComponent
 import com.pico.spatial.core.ecs.Entity
-import com.pico.spatial.core.ecs.TransformComponent
-import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.tracking.hand.HandTrackingProvider
 import com.pico.spatial.tracking.hmd.HMDTrackingProvider
 import com.pico.spatial.ui.foundation.content.SpatialView
@@ -237,14 +235,6 @@ fun FullSpaceStage() {
 
     SpatialView(
         initial = { content, attachments ->
-            loadEditorScene().apply {
-                components[TransformComponent::class.java]?.apply {
-                    setPosition(Vector3(0f, STAGE_SCENE_HEIGHT, STAGE_SCENE_DISTANCE))
-                    setScaleVector(Vector3(STAGE_SCENE_SCALE))
-                }
-                content.addEntity(this)
-            }
-
             val root = Entity().also { content.addEntity(it) }
             // What the squashed insects fall onto: the room's own mesh as it is scanned, and a flat
             // floor under it for whatever has not been scanned yet.
@@ -364,14 +354,6 @@ fun FullSpaceStage() {
         },
     )
 }
-
-/** Roughly eye height, so the scene is not sitting on the floor. */
-private const val STAGE_SCENE_HEIGHT = 1.4f
-
-/** Negative Z is in front of the user. */
-private const val STAGE_SCENE_DISTANCE = -1.6f
-
-private const val STAGE_SCENE_SCALE = 3f
 
 /** Where each panel's entity sits on the panel: its centre. */
 private val PANEL_ANCHOR = AttachmentPanelComponent.Alignment.CENTER
